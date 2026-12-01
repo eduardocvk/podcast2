@@ -3,12 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PodSync — Estudio de Mockups Editables y Checklist</title>
+  <title>Podcast 2 — Mockups Visuales Editables y Checklist</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    .dragging { opacity: 0.45; transform: scale(0.98); }
-    .drop-target { outline: 2px dashed var(--primary); outline-offset: 2px; }
-    [contenteditable="true"]:focus { outline: 1px solid var(--primary); border-radius: 4px; padding: 0 3px; }
+    .mock-widget { transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.12s ease; cursor: grab; position: relative; }
+    .mock-widget:active { cursor: grabbing; }
+    .mock-widget:hover .widget-toolbar { opacity: 1; }
+    .mock-widget.dragging { opacity: 0.4; transform: scale(0.98); }
+    .mock-widget.drop-over { outline: 2px dashed var(--primary); outline-offset: 2px; }
+    .widget-toolbar { opacity: 0.15; transition: opacity 0.15s ease; }
+    [contenteditable="true"]:focus { outline: 1px dashed var(--primary); border-radius: 3px; padding: 0 2px; }
   </style>
   <style>
     :root {
@@ -27,133 +31,160 @@
 </head>
 <body class="bg-slate-950 text-slate-100 antialiased p-3 sm:p-5 m-0">
   <div class="max-w-7xl mx-auto space-y-4">
-    <!-- Header -->
+    <!-- Top Bar -->
     <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--card-border)]">
       <div>
-        <h1 class="text-lg font-bold tracking-tight">🎧 PodSync — Estudio de Diseño Editable y Checklist</h1>
+        <h1 class="text-lg font-bold tracking-tight">🎧 Podcast 2 — Mockups Visuales Editables y Checklist</h1>
         <p class="text-xs text-[var(--muted-foreground)]">
-          Arrastra cualquier bloque de los mockups para cambiar su posición, haz doble clic en un título para editarlo u ocúltalo. Tus cambios se guardan automáticamente.
+          Arrastra cualquier componente visual (⋮⋮ o ▲/▼) para moverlo de sitio, haz clic en cualquier texto para editarlo en directo u ocúltalo con 👁.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button onclick="switchMainTab('mockups')" id="tabBtn-mockups" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
+        <button type="button" onclick="switchMainTab('mockups')" id="tabBtn-mockups" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
           📐 Mockups Editables (Móvil · Garmin 970 · Web)
         </button>
-        <button onclick="switchMainTab('checklist')" id="tabBtn-checklist" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]">
+        <button type="button" onclick="switchMainTab('checklist')" id="tabBtn-checklist" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]">
           ✅ Checklist + Matices (84 funciones)
         </button>
-        <button onclick="exportAllSpecs()" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--card-border)]">
-          ⬇️ Exportar decisiones y diseño (.json)
+        <button type="button" onclick="exportSpecs()" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--card-border)]">
+          ⬇️ Exportar diseño y decisiones (.json)
         </button>
       </div>
     </div>
 
-    <!-- TAB 1: EDITABLE MOCKUPS -->
+    <!-- PANEL 1: VISUAL MOCKUPS -->
     <section id="panel-mockups" class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2 bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-2.5 text-xs">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="font-semibold">Vista de lienzo:</span>
-          <button onclick="setMockupFilter('all')" id="mf-all" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Todos juntos</button>
-          <button onclick="setMockupFilter('android')" id="mf-android" class="px-2.5 py-1 rounded border border-[var(--card-border)]">📱 Android (Podcast Addict simplificado)</button>
-          <button onclick="setMockupFilter('garmin')" id="mf-garmin" class="px-2.5 py-1 rounded border border-[var(--card-border)]">⌚ Garmin 970 (Playrun)</button>
-          <button onclick="setMockupFilter('web')" id="mf-web" class="px-2.5 py-1 rounded border border-[var(--card-border)]">💻 Web Gestión</button>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-semibold mr-1">Dispositivo:</span>
+          <button type="button" onclick="setMockupFilter('all')" id="mf-all" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Todos juntos</button>
+          <button type="button" onclick="setMockupFilter('android')" id="mf-android" class="px-2.5 py-1 rounded border border-[var(--card-border)]">📱 Android (Podcast Addict)</button>
+          <button type="button" onclick="setMockupFilter('garmin')" id="mf-garmin" class="px-2.5 py-1 rounded border border-[var(--card-border)]">⌚ Garmin 970 (Playrun)</button>
+          <button type="button" onclick="setMockupFilter('web')" id="mf-web" class="px-2.5 py-1 rounded border border-[var(--card-border)]">💻 Web Gestión</button>
         </div>
-        <button onclick="resetLayouts()" class="px-2.5 py-1 rounded border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
-          ↺ Restaurar posiciones originales
+        <button type="button" onclick="resetLayouts()" class="px-2.5 py-1 rounded border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          ↺ Restaurar diseño base
         </button>
       </div>
 
-      <div id="mockupsGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <!-- ANDROID MOCKUP -->
-        <div id="card-android" class="lg:col-span-4 bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-3.5 space-y-3">
-          <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+      <div id="mockupsGrid" class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <!-- 1. ANDROID VISUAL PHONE -->
+        <div id="card-android" class="xl:col-span-4 bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
             <div>
-              <h2 class="text-sm font-bold">📱 Android · Estilo Podcast Addict</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Compacto, denso en datos y sin menús sobrantes</p>
+              <h2 class="text-sm font-bold">📱 Android · Podcast Addict Simplificado</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Arrastra las barras, tarjetas o el reproductor</p>
             </div>
-            <select id="androidScreenSelect" onchange="renderAndroidMockup()" class="text-xs bg-[var(--background)] border border-[var(--card-border)] rounded px-2 py-1">
-              <option value="playlist">Pantalla: Playlist «Correr»</option>
-              <option value="library">Pantalla: Biblioteca / RSS</option>
-              <option value="player">Pantalla: Reproductor + Capítulos</option>
+            <select id="androidScreenSelect" onchange="renderAndroid()" class="text-xs bg-[var(--background)] border border-[var(--card-border)] rounded px-2 py-1">
+              <option value="playlist">Playlist «Correr»</option>
+              <option value="library">Biblioteca + OPML</option>
+              <option value="player">Reproductor + Velocidad</option>
             </select>
           </div>
 
-          <!-- Phone Frame -->
-          <div class="mx-auto max-w-[330px] rounded-[26px] border-2 border-[var(--border)] bg-[var(--background)] p-2.5 shadow-sm space-y-2">
-            <div class="flex items-center justify-between text-xs px-2 text-[var(--muted-foreground)]">
-              <span>17:42</span>
-              <span class="font-mono">Sync ✓ · 5G · 92%</span>
+          <!-- Realistic Smartphone Shell -->
+          <div class="mx-auto w-full max-w-[345px] rounded-[30px] border-[3px] border-[var(--border)] bg-[#0b0f19] text-[#f1f5f9] p-3 shadow-lg space-y-2">
+            <!-- Status Bar -->
+            <div class="flex items-center justify-between text-xs px-2 text-[#94a3b8]">
+              <span class="font-medium">18:20</span>
+              <div class="w-14 h-3 rounded-full bg-[#1e293b]"></div>
+              <span class="font-mono">5G · 94%</span>
             </div>
-            <div id="androidBlocksContainer" class="space-y-2 min-h-[420px]"></div>
+            <!-- Draggable Visual Components -->
+            <div id="androidCanvas" class="space-y-2 min-h-[450px]"></div>
           </div>
-          <div class="pt-1">
-            <button onclick="addCustomBlock('android')" class="w-full py-1.5 text-xs border border-dashed border-[var(--card-border)] rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
-              + Añadir bloque o nota personalizada en Android
-            </button>
-          </div>
+          <button type="button" onclick="addCustomWidget('android')" class="w-full py-1.5 text-xs border border-dashed border-[var(--card-border)] rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+            + Añadir bloque o anotación en Android
+          </button>
         </div>
 
-        <!-- GARMIN 970 MOCKUP -->
-        <div id="card-garmin" class="lg:col-span-4 bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-3.5 space-y-3">
-          <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+        <!-- 2. GARMIN FORERUNNER 970 ROUND WATCH -->
+        <div id="card-garmin" class="xl:col-span-4 bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
             <div>
               <h2 class="text-sm font-bold">⌚ Garmin Forerunner 970</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">454×454 AMOLED redondo · Inspirado en Playrun</p>
+              <p class="text-xs text-[var(--muted-foreground)]">454×454 AMOLED redondo · Estilo Playrun</p>
             </div>
-            <select id="garminScreenSelect" onchange="renderGarminMockup()" class="text-xs bg-[var(--background)] border border-[var(--card-border)] rounded px-2 py-1">
-              <option value="list">1. Lista «Correr» (8/12)</option>
-              <option value="player">2. Reproductor Nativo</option>
-              <option value="sync">3. Sincronización Wi‑Fi</option>
+            <select id="garminScreenSelect" onchange="renderGarmin()" class="text-xs bg-[var(--background)] border border-[var(--card-border)] rounded px-2 py-1">
+              <option value="home">1. Lista «Correr» (8/12)</option>
+              <option value="player">2. Reproductor en Carrera</option>
+              <option value="sync">3. Descarga Wi‑Fi</option>
               <option value="pair">4. Código 6 dígitos</option>
             </select>
           </div>
 
-          <!-- Watch Round Frame -->
+          <!-- Watch Bezel + Physical Buttons -->
           <div class="flex flex-col items-center py-2">
-            <div class="relative w-[300px] h-[300px] rounded-full border-[8px] border-[var(--border)] bg-[var(--background)] flex flex-col justify-between p-6 overflow-hidden shadow-inner">
-              <div class="text-center text-xs font-mono text-[var(--muted-foreground)]">FR 970 · Wi‑Fi · BT 🎧</div>
-              <div id="garminBlocksContainer" class="space-y-1.5 overflow-y-auto max-h-[205px] px-1"></div>
-              <div class="text-center text-xs text-[var(--muted-foreground)]">▲ UP / ▼ DOWN · START ●</div>
+            <div class="relative flex items-center justify-center">
+              <!-- Side Watch Buttons Labels -->
+              <div class="hidden sm:flex flex-col justify-between h-[230px] pr-2 text-right text-xs font-mono text-[var(--muted-foreground)]">
+                <span>LIGHT ●</span>
+                <span>UP ▲</span>
+                <span>DOWN ▼</span>
+              </div>
+
+              <!-- 454x454 Circular AMOLED Screen -->
+              <div class="w-[306px] h-[306px] rounded-full border-[10px] border-[#334155] bg-[#000000] text-[#f8fafc] shadow-xl flex flex-col justify-between px-6 py-5 overflow-hidden relative">
+                <div class="text-center text-xs font-bold tracking-wider text-[#00b4d8]">PODCAST 2 · FR970</div>
+                <div id="garminCanvas" class="space-y-1.5 overflow-y-auto max-h-[200px] py-1"></div>
+                <div class="text-center text-xs text-[#94a3b8]">▲ / ▼ Mover · START Seleccionar</div>
+              </div>
+
+              <div class="hidden sm:flex flex-col justify-between h-[200px] pl-2 text-left text-xs font-mono text-[var(--muted-foreground)]">
+                <span class="text-[#f97316] font-bold">● START</span>
+                <span>● BACK</span>
+              </div>
             </div>
-            <p class="text-xs text-[var(--muted-foreground)] mt-2 text-center">
-              Arrastra los elementos dentro de la esfera para ajustar la jerarquía visual en el reloj.
-            </p>
+            <div class="flex flex-wrap justify-center gap-1.5 mt-3">
+              <button type="button" onclick="document.getElementById('garminScreenSelect').value='home';renderGarmin()" class="px-2 py-1 rounded text-xs border border-[var(--card-border)]">Lista Correr</button>
+              <button type="button" onclick="document.getElementById('garminScreenSelect').value='player';renderGarmin()" class="px-2 py-1 rounded text-xs border border-[var(--card-border)]">Reproductor</button>
+              <button type="button" onclick="document.getElementById('garminScreenSelect').value='sync';renderGarmin()" class="px-2 py-1 rounded text-xs border border-[var(--card-border)]">Wi‑Fi Sync</button>
+              <button type="button" onclick="document.getElementById('garminScreenSelect').value='pair';renderGarmin()" class="px-2 py-1 rounded text-xs border border-[var(--card-border)]">Código 6 díg.</button>
+            </div>
           </div>
-          <button onclick="addCustomBlock('garmin')" class="w-full py-1.5 text-xs border border-dashed border-[var(--card-border)] rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+
+          <button type="button" onclick="addCustomWidget('garmin')" class="w-full py-1.5 text-xs border border-dashed border-[var(--card-border)] rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
             + Añadir elemento o nota en Garmin 970
           </button>
         </div>
 
-        <!-- WEB MOCKUP -->
-        <div id="card-web" class="lg:col-span-4 bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-3.5 space-y-3">
-          <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+        <!-- 3. WEB DASHBOARD VISUAL FRAME -->
+        <div id="card-web" class="xl:col-span-4 bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
             <div>
-              <h2 class="text-sm font-bold">💻 Web App (GitHub Pages)</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Gestión de listas, RSS, Garmin y escucha web</p>
+              <h2 class="text-sm font-bold">💻 Aplicación Web (GitHub Pages)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Playlists, OPML, RSS, Garmin y Reproductor Web</p>
             </div>
-            <span class="text-xs px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Responsive</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-[#00b4d8]/20 text-[#38bdf8] font-medium">En vivo</span>
           </div>
 
-          <div class="rounded-xl border-2 border-[var(--border)] bg-[var(--background)] p-2.5 space-y-2 min-h-[420px]">
-            <div class="flex items-center gap-1.5 px-1 pb-1.5 border-b border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">
-              <span>● ● ●</span>
-              <span class="font-mono truncate">eduardocvk.github.io/podcast2</span>
+          <!-- Browser Window Frame -->
+          <div class="rounded-xl border-[2px] border-[var(--border)] bg-[#0b0f19] text-[#f1f5f9] p-2.5 shadow-lg space-y-2 min-h-[450px]">
+            <div class="flex items-center justify-between gap-2 px-2 pb-2 border-b border-[#26334d] text-xs text-[#94a3b8]">
+              <div class="flex items-center gap-1.5">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#ef4444]"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#f59e0b]"></span>
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#22c55e]"></span>
+              </div>
+              <span class="font-mono truncate bg-[#161f33] px-2.5 py-0.5 rounded">eduardocvk.github.io/podcast2</span>
+              <span>🔄 Sync</span>
             </div>
-            <div id="webBlocksContainer" class="space-y-2"></div>
+            <div id="webCanvas" class="space-y-2"></div>
           </div>
-          <button onclick="addCustomBlock('web')" class="w-full py-1.5 text-xs border border-dashed border-[var(--card-border)] rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+
+          <button type="button" onclick="addCustomWidget('web')" class="w-full py-1.5 text-xs border border-dashed border-[var(--card-border)] rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
             + Añadir módulo o nota en la Web
           </button>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: INTERACTIVE CHECKLIST -->
+    <!-- PANEL 2: CHECKLIST + MATICES -->
     <section id="panel-checklist" class="hidden space-y-3">
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="checklistStats"></div>
 
       <div class="flex flex-wrap items-center gap-2 bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-2.5 text-xs">
-        <input id="searchChecklist" oninput="renderChecklist()" type="text" placeholder="Buscar función o detalle..." class="flex-1 min-w-[180px] px-2.5 py-1.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs" />
+        <input id="searchChecklist" oninput="renderChecklist()" type="text" placeholder="Buscar característica..." class="flex-1 min-w-[180px] px-2.5 py-1.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs" />
         <select id="filterBlock" onchange="renderChecklist()" class="px-2.5 py-1.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs">
           <option value="ALL">Todos los bloques</option>
         </select>
@@ -165,8 +196,8 @@
           <option value="No">❌ No</option>
           <option value="Por decidir">🤔 Por decidir</option>
         </select>
-        <button onclick="addChecklistItem()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">
-          + Añadir característica
+        <button type="button" onclick="addChecklistItem()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">
+          + Nueva característica
         </button>
       </div>
 
@@ -176,7 +207,7 @@
             <tr class="border-b border-[var(--card-border)] text-[var(--muted-foreground)]">
               <th class="p-2.5">Bloque</th>
               <th class="p-2.5">Función</th>
-              <th class="p-2.5">Qué haría / Propuesta</th>
+              <th class="p-2.5">Propuesta / Comportamiento</th>
               <th class="p-2.5 w-40">Tu decisión</th>
               <th class="p-2.5 min-w-[220px]">Tus matices / Comentarios</th>
             </tr>
@@ -188,58 +219,124 @@
   </div>
 
   <script>
-    const DEFAULT_LAYOUTS = {
+    // Safe Storage wrapper so sandboxed iframes without localStorage NEVER fail!
+    const memStore = {};
+    function safeGet(key) {
+      try { return window.localStorage.getItem(key); } catch (e) { return memStore[key] || null; }
+    }
+    function safeSet(key, val) {
+      memStore[key] = val;
+      try { window.localStorage.setItem(key, val); } catch (e) {}
+    }
+
+    const DEFAULT_MOCKUPS = {
       android: {
         playlist: [
-          { id: 'a1', title: 'Barra Superior Compacta', detail: 'Selector rápido «Correr (8/12)» · Botón Sync Cloud/Garmin · Buscador', visible: true, note: '' },
-          { id: 'a2', title: 'Controles de Lista', detail: '🔀 Aleatorio · 🔁 Repetición · Orden manual/fecha · Descargar lista entera', visible: true, note: 'Imprescindible según Excel' },
-          { id: 'a3', title: 'Botón + Audio/Carpeta Local', detail: 'Mezclar MP3 o carpetas del móvil/SD con episodios RSS en la misma lista', visible: true, note: '' },
-          { id: 'a4', title: 'Tarjetas Densa de Episodios (Drag & Drop)', detail: '≡ Portada · Título · Duración · Barra progreso · 🔒 Proteger descarga · ⌚ En reloj', visible: true, note: 'Al terminar: quitar y borrar descarga' },
-          { id: 'a5', title: 'Mini-Reproductor Persistente', detail: 'Portada · Play/Pausa · Smart Rewind · Acceso a Capítulos, Notas y Transcripción', visible: true, note: 'Sin velocidad forzada' },
-          { id: 'a6', title: 'Navegación Inferior (5 pestañas)', detail: 'Listas · Biblioteca · Episodios (Filtros) · Descargas (SD) · Garmin', visible: true, note: '' }
+          {
+            id: 'a-top', visible: true, kind: 'topbar',
+            title: 'Podcast 2', subtitle: 'Cuenta: demo-edu-970 · Sync ✓',
+            badges: ['➕ RSS', '📥 OPML', '🔄 Sync'], note: ''
+          },
+          {
+            id: 'a-pills', visible: true, kind: 'pills',
+            title: 'Selector de Playlists',
+            badges: ['🏃 Correr (8 · ⌚12)', '✈️ Viajes (3)', '⏳ Pendientes (5)', '⚡ ≤40m', '+ Lista'], note: ''
+          },
+          {
+            id: 'a-actions', visible: true, kind: 'bar',
+            title: 'Controles de Lista «Correr»',
+            subtitle: '☑ Enviar a Garmin 970 (máx 12) · Quitar al terminar',
+            badges: ['🔀 Shuffle', '🔁 Repeat', '⬇ Bajar lista', '+ Audio móvil', '+ Carpeta'], note: ''
+          },
+          {
+            id: 'a-ep1', visible: true, kind: 'episode',
+            title: '1. Foco mental en tiradas largas',
+            subtitle: 'Entiende Tu Mente · 21:00 · Retomar 05:20 (de Garmin)',
+            progress: 26, badges: ['⌚ En Garmin', '✓ Offline'], note: ''
+          },
+          {
+            id: 'a-ep2', visible: true, kind: 'episode',
+            title: '2. De Filípides al GPS moderno',
+            subtitle: 'La ContraCrónica · 35:40 · 🔒 Descarga protegida',
+            progress: 0, badges: ['⌚ En Garmin', '🔒 Protegido'], note: ''
+          },
+          {
+            id: 'a-miniplayer', visible: true, kind: 'player',
+            title: '▶ Foco mental en tiradas largas',
+            subtitle: '⏪ 15s   ⏸ Pausar   30s ⏩   ·   Velocidad 1.25×',
+            progress: 26, badges: ['1.25×', '📑 Capítulos', '🔖 +Nota'], note: ''
+          },
+          {
+            id: 'a-nav', visible: true, kind: 'nav',
+            title: 'Barra Inferior (5 secciones)',
+            badges: ['📋 Listas', '🎙 Podcasts', '🔎 Filtros', '⬇ SD/Desc.', '⌚ Garmin'], note: ''
+          }
         ],
         library: [
-          { id: 'al1', title: 'Buscador Catálogo + RSS Privado/Público', detail: 'Buscar por nombre o pegar URL de feed con token privado', visible: true, note: '' },
-          { id: 'al2', title: 'Descubrimiento y Etiquetas', detail: 'Chips de etiquetas temáticas + Recomendaciones por país/idioma', visible: true, note: '' },
-          { id: 'al3', title: 'Cuadrícula Estilo Podcast Addict', detail: 'Portadas con contador sin escuchar · Orden por nombre o último episodio', visible: true, note: '' },
-          { id: 'al4', title: 'Mini-Reproductor + Barra Inferior', detail: 'Controles siempre accesibles con MediaSession pantalla bloqueo', visible: true, note: '' }
+          { id: 'al-search', visible: true, kind: 'bar', title: '🔎 Buscar catálogo o pegar RSS privado', subtitle: 'Orden: Fecha último episodio | Nombre A-Z', badges: ['📥 Importar OPML', '📤 Exportar OPML'], note: '' },
+          { id: 'al-tags', visible: true, kind: 'pills', title: 'Etiquetas y Descubrimiento', badges: ['Todas', '#Correr', '#Historia', '#Tecnología', '✨ Recomendados ES'], note: '' },
+          { id: 'al-grid', visible: true, kind: 'episode', title: 'Cuadrícula Densa (Estilo Podcast Addict)', subtitle: 'La ContraCrónica (3 nuevos) · Entiende Tu Mente (1) · Despeja la X (2)', progress: 0, badges: ['🔒 Soporta RSS Privado'], note: '' },
+          { id: 'al-nav', visible: true, kind: 'nav', title: 'Mini-Reproductor + Navegación', badges: ['📋 Listas', '🎙 Podcasts', '🔎 Filtros', '⬇ SD', '⌚ Garmin'], note: '' }
         ],
         player: [
-          { id: 'ap1', title: 'Cabecera Programa y Cast/Auto', detail: 'Icono Chromecast + compatibilidad Android Auto activa', visible: true, note: '' },
-          { id: 'ap2', title: 'Portada + Línea de Tiempo con Capítulos', detail: 'Marcas visuales de capítulos y botón "+ Marcador con nota"', visible: true, note: '' },
-          { id: 'ap3', title: 'Controles Principales Simplificados', detail: '⏮ · -15s · ▶/⏸ · +30s · ⏭ · 🔀 · 🔁 (con retroceso inteligente al retomar)', visible: true, note: '' },
-          { id: 'ap4', title: 'Pestañas Inferiores: Capítulos | Transcripción | Notas', detail: 'Búsqueda de texto dentro de la transcripción del episodio', visible: true, note: '' }
+          { id: 'ap-art', visible: true, kind: 'topbar', title: 'Entiende Tu Mente · Cap. 2 de 3', subtitle: '📡 Chromecast · 🚗 Android Auto listo', badges: ['🔖 +Nota'], note: '' },
+          { id: 'ap-wave', visible: true, kind: 'player', title: '05:20 ━━━━━━●━━━━━━━━━━━ 21:00', subtitle: '⏪ -15s     ⏸ PAUSAR     +30s ⏩   (Smart Rewind -10s activo)', progress: 28, badges: ['🔀', '🔁'], note: '' },
+          { id: 'ap-speed', visible: true, kind: 'pills', title: 'Velocidad Variable (Global o por Podcast)', badges: ['0.75×', '1.0×', '1.25× ✓', '1.5×', '1.75×', '2.0×', '2.5×'], note: '' },
+          { id: 'ap-tabs', visible: true, kind: 'bar', title: 'Capítulos · Marcadores · Transcripción', subtitle: '[04:00] Cuando llevas media hora corriendo la mente negocia el esfuerzo...', badges: ['🔎 Buscar texto'], note: '' }
         ]
       },
       garmin: {
-        list: [
-          { id: 'g1', title: 'Cabecera Playlist: CORRER (8/12)', detail: 'Indicador verde de episodios listos offline + aviso si hay cambios pendientes', visible: true, note: 'Máx 12 episodios' },
-          { id: 'g2', title: 'Botón [🔄 Sincronizar por Wi‑Fi]', detail: 'Sube progreso/escuchados a la cuenta y descarga episodios nuevos', visible: true, note: '' },
-          { id: 'g3', title: '1. La ContraCrónica · 42m [✓ Listo]', detail: 'Progreso guardado 14:20 · Tocar para reproducir desde el reloj', visible: true, note: '' },
-          { id: 'g4', title: '2. Entiende Tu Mente · 21m [✓ Listo]', detail: 'Sin empezar · Se borrará automáticamente al completarlo', visible: true, note: '' },
-          { id: 'g5', title: '3. Despeja la X · 34m [☁ Pendiente]', detail: 'Marcado para descargar en la próxima sincronización Wi‑Fi', visible: true, note: '' }
+        home: [
+          { id: 'g-pl', visible: true, kind: 'garmin-hero', title: 'Correr', subtitle: '8 / 12 listos (máx 12)', badges: ['✓ Offline OK'], note: '' },
+          { id: 'g-warn', visible: true, kind: 'garmin-row', title: '☁ 2 ep. pendientes por Wi‑Fi', subtitle: 'Pulsa Sincronizar antes de salir', badges: [], note: '' },
+          { id: 'g-btn1', visible: true, kind: 'garmin-btn', title: '▶ Escuchar lista activa', subtitle: 'Abre reproductor nativo Garmin', badges: [], note: '' },
+          { id: 'g-btn2', visible: true, kind: 'garmin-row', title: '🔄 Sincronizar por Wi‑Fi', subtitle: 'Sube progreso y limpia completados', badges: [], note: '' }
         ],
         player: [
-          { id: 'gp1', title: 'Título Episodio + Capítulo Actual', detail: 'Texto alto contraste sobre negro puro AMOLED para ver corriendo', visible: true, note: '' },
-          { id: 'gp2', title: 'Controles Nativos: ⏪ -15s  ▶/⏸  +30s ⏩', detail: 'Funciona durante actividad de Carrera con móvil apagado y cascos BT', visible: true, note: '' },
-          { id: 'gp3', title: 'Barra Circular Progreso + Tiempo Restante', detail: 'Guarda posición al pausar para retomar luego en Android (Garmin → Android)', visible: true, note: '' }
+          { id: 'gp-title', visible: true, kind: 'garmin-hero', title: 'Foco en tiradas largas', subtitle: 'Cap. 2 · Quedan 15:40', badges: [], note: '' },
+          { id: 'gp-ctrl', visible: true, kind: 'garmin-btn', title: '⏪ 15s    ⏸ PAUSA    30s ⏩', subtitle: 'Auriculares BT conectados · Móvil apagado', badges: [], note: '' },
+          { id: 'gp-sync', visible: true, kind: 'garmin-row', title: 'Al terminar: quitar y borrar MP3', subtitle: 'Guarda minuto exacto para Android', badges: [], note: '' }
         ],
         sync: [
-          { id: 'gs1', title: 'Estado: Conectado a Wi‑Fi', detail: '1º Enviando minutos escuchados y limpiando completados...', visible: true, note: '' },
-          { id: 'gs2', title: 'Descargando episodio 3 de 8 (64%)', detail: 'Una sola copia local aunque esté en 2 playlists · Reintento si cae Wi‑Fi', visible: true, note: '' },
-          { id: 'gs3', title: 'Espacio libre en reloj: 18.4 GB', detail: 'Retira automáticamente descargas fuera del límite de 12', visible: true, note: '' }
+          { id: 'gs-1', visible: true, kind: 'garmin-hero', title: 'Sincronizando 68%', subtitle: 'Wi‑Fi conectado · Episodio 6 de 8', badges: [], note: '' },
+          { id: 'gs-2', visible: true, kind: 'garmin-row', title: '✓ Progreso enviado a tu cuenta', subtitle: '✓ 1 episodio completado borrado', badges: [], note: '' }
         ],
         pair: [
-          { id: 'gk1', title: 'Vincular Forerunner 970', detail: 'Introduce este código temporal en la Web o en la app Android:', visible: true, note: '' },
-          { id: 'gk2', title: 'CÓDIGO: 482 - 915', detail: 'Caduca en 10 min · Vincula tu biblioteca y la lista «Correr»', visible: true, note: '' }
+          { id: 'gk-1', visible: true, kind: 'garmin-row', title: 'Introduce en Web o Android:', subtitle: 'Vincular Garmin Forerunner 970', badges: [], note: '' },
+          { id: 'gk-2', visible: true, kind: 'garmin-hero', title: '482 - 915', subtitle: 'Código temporal de 6 dígitos', badges: [], note: '' }
         ]
       },
       web: [
-        { id: 'w1', title: 'Barra Lateral: Biblioteca, Novedades, Listas y Relojes', detail: 'Playlists («Correr 12 máx», «Viajes», Listas Inteligentes ≤40m) + Garmin 970 vinculado', visible: true, note: '' },
-        { id: 'w2', title: 'Barra Superior: Buscador Catálogo + Pegar RSS + Sync Cloud', detail: 'Añade podcasts por nombre o URL RSS (público/privado) y comparte enlace de lista', visible: true, note: '' },
-        { id: 'w3', title: 'Panel Central: Editor Drag & Drop de Playlist + Filtros', detail: 'Reordenar con ratón, marcar "Enviar a Garmin", filtrar (Por escuchar / En curso / Escuchados)', visible: true, note: '' },
-        { id: 'w4', title: 'Panel Derecho: Configuración Garmin 970 y Estadísticas', detail: 'Vincular código 6 dígitos, elegir listas para el reloj, límite 12 ep., desvincular reloj', visible: true, note: '' },
-        { id: 'w5', title: 'Reproductor Web Inferior Persistente', detail: 'Escuchar en el PC con progreso sincronizado, aleatorio, repetición, capítulos y transcripción', visible: true, note: 'Pedido en fila 24 del Excel' }
+        {
+          id: 'w-header', visible: true, kind: 'topbar',
+          title: 'Barra Superior: Cuenta + Acciones Rápidas',
+          subtitle: 'Cuenta activa: demo-edu-970 · Gist Cloud / Backend Sync',
+          badges: ['➕ RSS / Privado', '📥 Importar OPML', '📤 Exportar OPML', '🔗 Compartir lista'], note: ''
+        },
+        {
+          id: 'w-cols', visible: true, kind: 'bar',
+          title: 'Navegación Lateral + Playlists Sincronizadas',
+          subtitle: '📋 Correr (⌚ máx 12) · Viajes · Pendientes · ⚡ Cortos ≤40m · ⏭ Cola',
+          badges: ['Drag & Drop ratón', 'Orden automático', 'Filtros estado'], note: ''
+        },
+        {
+          id: 'w-ep', visible: true, kind: 'episode',
+          title: 'Editor de Episodios de la Lista «Correr»',
+          subtitle: '⋮⋮ 1. Foco mental en tiradas largas (21m) [⌚ En Garmin]   |   ⋮⋮ 2. De Filípides al GPS (35m)',
+          progress: 26, badges: ['▶ Escuchar en Web', '⌚ Enviar suelto', '✓ Marcar escuchado'], note: ''
+        },
+        {
+          id: 'w-garmin', visible: true, kind: 'bar',
+          title: '⌚ Panel Garmin Forerunner 970 Vinculado',
+          subtitle: 'Código 6 dígitos · Selección de listas · Tope 12 ep. · Botón Desvincular reloj',
+          badges: ['1 copia por dispositivo'], note: ''
+        },
+        {
+          id: 'w-player', visible: true, kind: 'player',
+          title: '🎧 Reproductor Web Persistente Inferior',
+          subtitle: '🔀  ⏪ 15s  ▶/⏸  30s ⏩  🔁  ·  Velocidad 0.75×–2.5×  ·  Capítulos, Notas y Transcripción',
+          progress: 40, badges: ['1.25×', '🔖 +Nota', '📑 Transcripción'], note: ''
+        }
       ]
     };
 
@@ -268,16 +365,16 @@
       ["Suscripciones","Filtros de episodios","Por escuchar, en curso, escuchados y descargados.","Imprescindible",""],
       ["Suscripciones","Buscar dentro de tus podcasts","Buscar en títulos y descripciones de tu biblioteca.","Más adelante",""],
       ["Suscripciones","Avisos de episodios nuevos","Notificaciones push de nuevos episodios.","No","Descartado para simplificar"],
-      ["Suscripciones","Importar y exportar OPML","Traer las suscripciones de Podcast Addict y exportar copia .opml.","Sí","Confirmado: incluir desde V1"],
+      ["Suscripciones","Importar y exportar OPML","Traer las suscripciones de Podcast Addict y exportar copia .opml.","Sí","Confirmado: incluido desde V1"],
       ["Suscripciones","Etiquetas y carpetas","Organizar podcasts por etiquetas temáticas.","Sí",""],
       ["Suscripciones","RSS privados o de pago","Añadir feeds con token privado y decidir envío al reloj.","Imprescindible",""],
       ["Suscripciones","Descubrimiento y recomendaciones","Explorar por país, idioma, género o popularidad.","Imprescindible",""],
       ["Android","Reproducir en streaming","Escuchar sin descargar desde ficha o playlist.","Imprescindible",""],
       ["Android","Reproducir en segundo plano","Seguir escuchando con pantalla apagada o en otra app.","Sí",""],
       ["Android","Controles del sistema y auriculares","Pantalla bloqueada, notificación y botones Bluetooth.","Imprescindible",""],
-      ["Android","Saltar segundos","Botones rápidos -15 s / +30 s.","Más adelante",""],
-      ["Android","Velocidad variable","Cambiar velocidad 0,75x–2,5x (global o guardada por podcast).","Sí","Confirmado: incluir desde V1"],
-      ["Android","Seguir con el siguiente episodio","Avance continuo automático sin lista.","No","Controlado por modo de lista"],
+      ["Android","Saltar segundos","Botones rápidos -15 s / +30 s.","Sí",""],
+      ["Android","Velocidad variable","Cambiar velocidad 0,75x–2,5x (global o guardada por podcast).","Sí","Confirmado: incluido desde V1"],
+      ["Android","Seguir con el siguiente episodio","Avance continuo en las listas activas.","Sí",""],
       ["Android","Temporizador de apagado","Parar tras N minutos o fin de episodio.","Más adelante",""],
       ["Android","Saltar silencios","Recortar silencios largos en audio.","Más adelante",""],
       ["Android","Ajustar volumen de voces","Realce de voz / normalización.","Más adelante",""],
@@ -285,7 +382,7 @@
       ["Android","Capítulos","Ver y saltar a capítulos publicados en el episodio.","Sí",""],
       ["Android","Marcadores y notas","Guardar un minuto exacto con título o nota.","Sí",""],
       ["Android","Transcripciones","Mostrar y buscar texto en transcripciones del podcast.","Imprescindible",""],
-      ["Android","Android Auto"," Árbol de medios compatible con el coche.","Imprescindible",""],
+      ["Android","Android Auto","Árbol de medios compatible con el coche.","Imprescindible",""],
       ["Android","Chromecast","Enviar audio a altavoces o TV compatibles.","Imprescindible",""],
       ["Android","Widget y accesos directos","Acceso rápido desde pantalla de inicio de Android.","Sí",""],
       ["Escucha y sincronización","Retomar Android → Garmin","Arrancar el reloj en el punto dejado en el móvil.","Más adelante",""],
@@ -309,7 +406,7 @@
       ["Garmin","Vincular el reloj a tu cuenta","Código temporal de 6 dígitos mostrado en el Garmin 970.","Imprescindible",""],
       ["Garmin","Elegir qué listas van al reloj","Configurar listas (ej. «Correr») y tope de 12 episodios.","Sí","Correr, máx 12"],
       ["Garmin","Descargar al reloj por Wi‑Fi","Sincronización directa Wi‑Fi en Garmin y estado listo.","Imprescindible",""],
-      ["Garmin","Escuchar offline sin el móvil","Reproductor nativo Garmin con auriculares BT en carrera.","Más adelante","Integrado vía AudioContentProvider"],
+      ["Garmin","Escuchar offline sin el móvil","Reproductor nativo Garmin con auriculares BT en carrera.","Imprescindible",""],
       ["Garmin","Ver listas y episodios en el reloj","Abrir lista en el reloj y comprobar qué está listo.","Sí",""],
       ["Garmin","Actualizar las listas manualmente","Botón «Sincronizar» en el reloj para subir progreso y bajar cambios.","Sí",""],
       ["Garmin","Aviso de episodios pendientes","Indicar en el reloj si hay episodios nuevos por bajar.","Sí",""],
@@ -322,153 +419,182 @@
       ["Web y cuenta","Entrar desde el ordenador","Misma cuenta y biblioteca sincronizada con Android y Garmin.","Imprescindible",""],
       ["Web y cuenta","Añadir podcasts desde la web","Buscar por nombre o pegar RSS en el navegador.","Sí",""],
       ["Web y cuenta","Gestionar playlists desde la web","Crear, renombrar y reordenar listas con ratón y teclado.","Sí",""],
-      ["Web y cuenta","Elegir listas para Garmin desde la web","Seleccionar listas y máximo de episodios desde el PC.","Más adelante","Ya incluido en panel Garmin Web"],
+      ["Web y cuenta","Elegir listas para Garmin desde la web","Seleccionar listas y máximo de episodios desde el PC.","Sí",""],
       ["Web y cuenta","Novedades también en la web","Consultar episodios recientes y enviarlos a listas.","Sí",""],
-      ["Web y cuenta","Escuchar desde el navegador","Reproductor web integrado con progreso sincronizado.","Sí","Activado según preferencia fila 24"],
+      ["Web y cuenta","Escuchar desde el navegador","Reproductor web integrado con velocidad y progreso sincronizado.","Sí",""],
       ["Web y cuenta","Listas compartidas por enlace","Generar URL para compartir selección de episodios.","Sí",""],
       ["Web y cuenta","Exportar datos de escucha","Guardar copia JSON local de listas y progreso.","Por decidir",""],
       ["Web y cuenta","Desvincular un reloj","Revocar acceso de un reloj Garmin desde la cuenta.","Sí",""]
     ];
 
-    let state = JSON.parse(localStorage.getItem('podsync_studio_v1') || 'null') || {
-      layouts: JSON.parse(JSON.stringify(DEFAULT_LAYOUTS)),
-      checklist: INITIAL_CHECKLIST.map((r, i) => ({
-        id: i + 1, block: r[0], fn: r[1], desc: r[2], decision: r[3], notes: r[4]
-      }))
-    };
-
-    function saveState() {
-      localStorage.setItem('podsync_studio_v1', JSON.stringify(state));
+    function initState() {
+      const saved = safeGet('podcast2_visual_studio_v2');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.mockups && parsed.checklist) return parsed;
+        } catch (e) {}
+      }
+      return {
+        mockups: JSON.parse(JSON.stringify(DEFAULT_MOCKUPS)),
+        checklist: INITIAL_CHECKLIST.map((r, i) => ({
+          id: i + 1, block: r[0], fn: r[1], desc: r[2], decision: r[3], notes: r[4]
+        }))
+      };
     }
+
+    let state = initState();
+    function saveState() { safeSet('podcast2_visual_studio_v2', JSON.stringify(state)); }
+
+    function getActiveWidgets(device) {
+      if (device === 'android') return state.mockups.android[document.getElementById('androidScreenSelect').value];
+      if (device === 'garmin') return state.mockups.garmin[document.getElementById('garminScreenSelect').value];
+      return state.mockups.web;
+    }
+
+    let dragSource = null;
+
+    function buildVisualWidget(w, idx, device, rerender) {
+      const el = document.createElement('div');
+      el.draggable = true;
+      const baseOpacity = w.visible ? '' : 'opacity-35 border-dashed';
+
+      let innerStyle = 'bg-[#161f33] border border-[#26334d] rounded-xl p-2.5';
+      if (w.kind === 'player') innerStyle = 'bg-gradient-to-r from-[#1e293b] to-[#172554] border border-[#f97316]/60 rounded-xl p-2.5';
+      if (w.kind === 'nav') innerStyle = 'bg-[#111827] border border-[#26334d] rounded-xl p-2';
+      if (w.kind === 'garmin-hero') innerStyle = 'bg-[#111827] border border-[#00b4d8]/60 rounded-xl p-2 text-center';
+      if (w.kind === 'garmin-btn') innerStyle = 'bg-[#f97316]/20 border border-[#f97316] rounded-full py-1.5 px-3 text-center';
+      if (w.kind === 'garmin-row') innerStyle = 'bg-[#111827] border border-[#26334d] rounded-lg py-1.5 px-2.5 text-center';
+
+      el.className = `mock-widget ${innerStyle} ${baseOpacity} text-xs`;
+
+      el.ondragstart = (ev) => { dragSource = { device, idx }; el.classList.add('dragging'); ev.dataTransfer.effectAllowed = 'move'; };
+      el.ondragend = () => el.classList.remove('dragging');
+      el.ondragover = (ev) => { ev.preventDefault(); el.classList.add('drop-over'); };
+      el.ondragleave = () => el.classList.remove('drop-over');
+      el.ondrop = (ev) => {
+        ev.preventDefault();
+        el.classList.remove('drop-over');
+        if (!dragSource || dragSource.device !== device || dragSource.idx === idx) return;
+        const arr = getActiveWidgets(device);
+        const [moved] = arr.splice(dragSource.idx, 1);
+        arr.splice(idx, 0, moved);
+        saveState();
+        rerender();
+      };
+
+      const badgesHtml = (w.badges || []).map(b =>
+        `<span class="px-1.5 py-0.5 rounded bg-[#0b0f19] border border-[#334155] text-[#cbd5e1] text-xs">${b}</span>`
+      ).join('');
+
+      const progressHtml = (typeof w.progress === 'number' && w.progress > 0)
+        ? `<div class="w-full h-1.5 rounded-full bg-[#0b0f19] overflow-hidden mt-1.5"><div class="h-full bg-gradient-to-r from-[#f97316] to-[#00b4d8]" style="width:${w.progress}%"></div></div>`
+        : '';
+
+      el.innerHTML = `
+        <div class="flex items-start justify-between gap-1.5">
+          <div class="min-w-0 flex-1">
+            <div contenteditable="true" onblur="editWidget('${device}',${idx},'title',this.innerText)" class="font-bold text-[#f8fafc] leading-tight">${w.title}</div>
+            ${w.subtitle ? `<div contenteditable="true" onblur="editWidget('${device}',${idx},'subtitle',this.innerText)" class="text-[#94a3b8] text-xs mt-0.5 leading-snug">${w.subtitle}</div>` : ''}
+          </div>
+          <div class="widget-toolbar flex items-center gap-0.5 shrink-0 bg-[#0b0f19]/80 rounded px-1 py-0.5">
+            <button type="button" onclick="moveWidget('${device}',${idx},-1)" title="Subir" class="px-1 hover:text-[#f97316]">▲</button>
+            <button type="button" onclick="moveWidget('${device}',${idx},1)" title="Bajar" class="px-1 hover:text-[#f97316]">▼</button>
+            <button type="button" onclick="toggleWidget('${device}',${idx})" title="Mostrar/Ocultar" class="px-1">${w.visible ? '👁' : '🚫'}</button>
+          </div>
+        </div>
+        ${badgesHtml ? `<div class="flex flex-wrap gap-1 mt-1.5 ${w.kind === 'nav' ? 'justify-around' : ''}">${badgesHtml}</div>` : ''}
+        ${progressHtml}
+        ${w.note ? `<div class="mt-1 text-[#fbbf24] text-xs">📝 ${w.note}</div>` : ''}
+      `;
+      return el;
+    }
+
+    function editWidget(device, idx, field, val) {
+      getActiveWidgets(device)[idx][field] = val.trim();
+      saveState();
+    }
+    function moveWidget(device, idx, delta) {
+      const arr = getActiveWidgets(device);
+      const t = idx + delta;
+      if (t < 0 || t >= arr.length) return;
+      [arr[idx], arr[t]] = [arr[t], arr[idx]];
+      saveState();
+      renderAll();
+    }
+    function toggleWidget(device, idx) {
+      const arr = getActiveWidgets(device);
+      arr[idx].visible = !arr[idx].visible;
+      saveState();
+      renderAll();
+    }
+    function addCustomWidget(device) {
+      const title = prompt('Título o elemento que quieres añadir en esta pantalla:', 'Nuevo botón / sección');
+      if (!title) return;
+      const subtitle = prompt('Detalle o nota de cómo quieres que funcione:', 'Explicación opcional') || '';
+      getActiveWidgets(device).push({
+        id: 'custom-' + Date.now(),
+        visible: true,
+        kind: device === 'garmin' ? 'garmin-row' : 'bar',
+        title,
+        subtitle,
+        badges: ['Personalizado'],
+        note: ''
+      });
+      saveState();
+      renderAll();
+    }
+    function resetLayouts() {
+      state.mockups = JSON.parse(JSON.stringify(DEFAULT_MOCKUPS));
+      saveState();
+      renderAll();
+    }
+
+    function renderAndroid() {
+      const c = document.getElementById('androidCanvas');
+      c.innerHTML = '';
+      getActiveWidgets('android').forEach((w, i) => c.appendChild(buildVisualWidget(w, i, 'android', renderAndroid)));
+    }
+    function renderGarmin() {
+      const c = document.getElementById('garminCanvas');
+      c.innerHTML = '';
+      getActiveWidgets('garmin').forEach((w, i) => c.appendChild(buildVisualWidget(w, i, 'garmin', renderGarmin)));
+    }
+    function renderWeb() {
+      const c = document.getElementById('webCanvas');
+      c.innerHTML = '';
+      getActiveWidgets('web').forEach((w, i) => c.appendChild(buildVisualWidget(w, i, 'web', renderWeb)));
+    }
+    function renderAll() { renderAndroid(); renderGarmin(); renderWeb(); }
 
     function switchMainTab(tab) {
       document.getElementById('panel-mockups').classList.toggle('hidden', tab !== 'mockups');
       document.getElementById('panel-checklist').classList.toggle('hidden', tab !== 'checklist');
-      const activeCls = "px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]";
-      const idleCls = "px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]";
-      document.getElementById('tabBtn-mockups').className = tab === 'mockups' ? activeCls : idleCls;
-      document.getElementById('tabBtn-checklist').className = tab === 'checklist' ? activeCls : idleCls;
+      const onCls = "px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]";
+      const offCls = "px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]";
+      document.getElementById('tabBtn-mockups').className = tab === 'mockups' ? onCls : offCls;
+      document.getElementById('tabBtn-checklist').className = tab === 'checklist' ? onCls : offCls;
       if (tab === 'checklist') renderChecklist();
     }
 
     function setMockupFilter(target) {
       ['all','android','garmin','web'].forEach(k => {
-        const btn = document.getElementById('mf-' + k);
-        btn.className = k === target
+        document.getElementById('mf-' + k).className = k === target
           ? "px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)]"
           : "px-2.5 py-1 rounded border border-[var(--card-border)]";
       });
-      const grid = document.getElementById('mockupsGrid');
-      grid.className = target === 'all' ? "grid grid-cols-1 lg:grid-cols-12 gap-5 items-start" : "max-w-xl mx-auto space-y-4";
+      document.getElementById('mockupsGrid').className = target === 'all'
+        ? "grid grid-cols-1 xl:grid-cols-12 gap-5 items-start"
+        : "max-w-xl mx-auto space-y-4";
       ['android','garmin','web'].forEach(k => {
         document.getElementById('card-' + k).classList.toggle('hidden', target !== 'all' && target !== k);
       });
     }
 
-    function getListRef(device) {
-      if (device === 'android') return state.layouts.android[document.getElementById('androidScreenSelect').value];
-      if (device === 'garmin') return state.layouts.garmin[document.getElementById('garminScreenSelect').value];
-      return state.layouts.web;
-    }
-
-    let dragCtx = null;
-
-    function createDraggableBlock(item, idx, device, rerenderFn) {
-      const div = document.createElement('div');
-      div.draggable = true;
-      div.className = `rounded-lg border border-[var(--card-border)] p-2 text-xs transition ${item.visible ? 'bg-[var(--card)]' : 'opacity-45 bg-transparent border-dashed'}`;
-      div.ondragstart = (e) => {
-        dragCtx = { device, idx };
-        div.classList.add('dragging');
-        e.dataTransfer.effectAllowed = 'move';
-      };
-      div.ondragend = () => div.classList.remove('dragging');
-      div.ondragover = (e) => { e.preventDefault(); div.classList.add('drop-target'); };
-      div.ondragleave = () => div.classList.remove('drop-target');
-      div.ondrop = (e) => {
-        e.preventDefault();
-        div.classList.remove('drop-target');
-        if (!dragCtx || dragCtx.device !== device || dragCtx.idx === idx) return;
-        const arr = getListRef(device);
-        const [moved] = arr.splice(dragCtx.idx, 1);
-        arr.splice(idx, 0, moved);
-        saveState();
-        rerenderFn();
-      };
-
-      div.innerHTML = `
-        <div class="flex items-start justify-between gap-1.5">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="cursor-grab select-none text-[var(--muted-foreground)]" title="Arrastrar">⋮⋮</span>
-            <span contenteditable="true" onblur="updateBlockText('${device}', ${idx}, 'title', this.innerText)" class="font-semibold truncate">${item.title}</span>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button onclick="moveBlock('${device}', ${idx}, -1)" title="Subir" class="px-1 rounded hover:bg-[var(--secondary)]">▲</button>
-            <button onclick="moveBlock('${device}', ${idx}, 1)" title="Bajar" class="px-1 rounded hover:bg-[var(--secondary)]">▼</button>
-            <button onclick="toggleBlock('${device}', ${idx})" title="Mostrar/Ocultar" class="px-1 rounded hover:bg-[var(--secondary)]">${item.visible ? '👁' : '🚫'}</button>
-          </div>
-        </div>
-        <p contenteditable="true" onblur="updateBlockText('${device}', ${idx}, 'detail', this.innerText)" class="text-[var(--muted-foreground)] mt-1 leading-snug">${item.detail}</p>
-        <input type="text" value="${(item.note || '').replace(/"/g, '&quot;')}" onchange="updateBlockText('${device}', ${idx}, 'note', this.value)" placeholder="Añadir nota de cambio aquí..." class="mt-1.5 w-full px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs" />
-      `;
-      return div;
-    }
-
-    function updateBlockText(device, idx, field, val) {
-      getListRef(device)[idx][field] = val.trim();
-      saveState();
-    }
-    function moveBlock(device, idx, dir) {
-      const arr = getListRef(device);
-      const target = idx + dir;
-      if (target < 0 || target >= arr.length) return;
-      [arr[idx], arr[target]] = [arr[target], arr[idx]];
-      saveState();
-      renderAllMockups();
-    }
-    function toggleBlock(device, idx) {
-      const arr = getListRef(device);
-      arr[idx].visible = !arr[idx].visible;
-      saveState();
-      renderAllMockups();
-    }
-    function addCustomBlock(device) {
-      const arr = getListRef(device);
-      arr.push({ id: 'custom_' + Date.now(), title: 'Nuevo bloque personalizado', detail: 'Haz clic aquí para describir qué quieres en esta zona', visible: true, note: '' });
-      saveState();
-      renderAllMockups();
-    }
-    function resetLayouts() {
-      state.layouts = JSON.parse(JSON.stringify(DEFAULT_LAYOUTS));
-      saveState();
-      renderAllMockups();
-    }
-
-    function renderAndroidMockup() {
-      const c = document.getElementById('androidBlocksContainer');
-      c.innerHTML = '';
-      getListRef('android').forEach((item, idx) => c.appendChild(createDraggableBlock(item, idx, 'android', renderAndroidMockup)));
-    }
-    function renderGarminMockup() {
-      const c = document.getElementById('garminBlocksContainer');
-      c.innerHTML = '';
-      getListRef('garmin').forEach((item, idx) => c.appendChild(createDraggableBlock(item, idx, 'garmin', renderGarminMockup)));
-    }
-    function renderWebMockup() {
-      const c = document.getElementById('webBlocksContainer');
-      c.innerHTML = '';
-      getListRef('web').forEach((item, idx) => c.appendChild(createDraggableBlock(item, idx, 'web', renderWebMockup)));
-    }
-    function renderAllMockups() {
-      renderAndroidMockup();
-      renderGarminMockup();
-      renderWebMockup();
-    }
-
-    function populateBlockFilter() {
+    function populateBlocks() {
       const blocks = [...new Set(state.checklist.map(x => x.block))];
-      const sel = document.getElementById('filterBlock');
-      sel.innerHTML = '<option value="ALL">Todos los bloques</option>' + blocks.map(b => `<option value="${b}">${b}</option>`).join('');
+      document.getElementById('filterBlock').innerHTML =
+        '<option value="ALL">Todos los bloques</option>' + blocks.map(b => `<option value="${b}">${b}</option>`).join('');
     }
 
     function renderChecklist() {
@@ -477,35 +603,33 @@
       const fd = document.getElementById('filterDecision').value;
 
       const counts = { 'Imprescindible': 0, 'Sí': 0, 'Más adelante': 0, 'No': 0, 'Por decidir': 0 };
-      state.checklist.forEach(item => { counts[item.decision] = (counts[item.decision] || 0) + 1; });
-
-      document.getElementById('checklistStats').innerHTML = Object.entries(counts).map(([label, n]) => `
+      state.checklist.forEach(it => { counts[it.decision] = (counts[it.decision] || 0) + 1; });
+      document.getElementById('checklistStats').innerHTML = Object.entries(counts).map(([k, n]) => `
         <div class="rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-2.5 text-xs flex items-center justify-between">
-          <span class="text-[var(--muted-foreground)]">${label}</span>
+          <span class="text-[var(--muted-foreground)]">${k}</span>
           <span class="font-bold text-sm tabular-nums">${n}</span>
         </div>
       `).join('');
 
-      const rows = state.checklist.filter(item => {
-        if (fb !== 'ALL' && item.block !== fb) return false;
-        if (fd !== 'ALL' && item.decision !== fd) return false;
-        if (q && !(item.fn.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q) || (item.notes || '').toLowerCase().includes(q))) return false;
+      const rows = state.checklist.filter(it => {
+        if (fb !== 'ALL' && it.block !== fb) return false;
+        if (fd !== 'ALL' && it.decision !== fd) return false;
+        if (q && !(it.fn.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q))) return false;
         return true;
       });
 
-      const tbody = document.getElementById('checklistBody');
-      tbody.innerHTML = rows.map(item => `
+      document.getElementById('checklistBody').innerHTML = rows.map(it => `
         <tr class="border-b border-[var(--card-border)] align-top">
-          <td class="p-2.5 font-medium whitespace-nowrap">${item.block}</td>
-          <td class="p-2.5 font-semibold">${item.fn}</td>
-          <td class="p-2.5 text-[var(--muted-foreground)]">${item.desc}</td>
+          <td class="p-2.5 font-medium whitespace-nowrap">${it.block}</td>
+          <td class="p-2.5 font-semibold">${it.fn}</td>
+          <td class="p-2.5 text-[var(--muted-foreground)]">${it.desc}</td>
           <td class="p-2.5">
-            <select onchange="updateDecision(${item.id}, this.value)" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs font-medium">
-              ${['Imprescindible','Sí','Más adelante','No','Por decidir'].map(opt => `<option value="${opt}" ${item.decision === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+            <select onchange="updateDecision(${it.id}, this.value)" class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs font-medium">
+              ${['Imprescindible','Sí','Más adelante','No','Por decidir'].map(o => `<option value="${o}" ${it.decision === o ? 'selected' : ''}>${o}</option>`).join('')}
             </select>
           </td>
           <td class="p-2.5">
-            <input type="text" value="${(item.notes || '').replace(/"/g, '&quot;')}" onchange="updateNotes(${item.id}, this.value)" placeholder="Escribe tus matices aquí..." class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs" />
+            <input type="text" value="${(it.notes || '').replace(/"/g, '&quot;')}" onchange="updateNotes(${it.id}, this.value)" placeholder="Escribe tus matices aquí..." class="w-full px-2 py-1 rounded bg-[var(--background)] border border-[var(--card-border)] text-xs" />
           </td>
         </tr>
       `).join('');
@@ -520,31 +644,23 @@
       if (it) { it.notes = val; saveState(); }
     }
     function addChecklistItem() {
-      const fn = prompt('Nombre de la nueva función:');
+      const fn = prompt('Nombre de la nueva característica:');
       if (!fn) return;
-      state.checklist.unshift({
-        id: Date.now(),
-        block: 'Personalizado',
-        fn,
-        desc: 'Añadida manualmente por el usuario',
-        decision: 'Imprescindible',
-        notes: ''
-      });
+      state.checklist.unshift({ id: Date.now(), block: 'Personalizado', fn, desc: 'Añadida por el usuario', decision: 'Imprescindible', notes: '' });
       saveState();
-      populateBlockFilter();
+      populateBlocks();
       renderChecklist();
     }
-
-    function exportAllSpecs() {
+    function exportSpecs() {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'PodSync-diseno-y-checklist.json';
+      a.download = 'Podcast2-mockups-y-checklist.json';
       a.click();
     }
 
-    populateBlockFilter();
-    renderAllMockups();
+    populateBlocks();
+    renderAll();
   </script>
 </body>
 </html>
