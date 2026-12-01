@@ -1,0 +1,11 @@
+<settings>
+    <setting propertyKey="@Properties.ServerUrl" title="@Strings.SetServerUrlTitle">
+        <settingConfig type="alphaNumeric" />
+    </setting>
+    <setting propertyKey="@Properties.SyncKey" title="@Strings.SetSyncKeyTitle">
+        <settingConfig type="alphaNumeric" />
+    </setting>
+    <setting propertyKey="@Properties.MaxEpisodes" title="@Strings.SetMaxEpTitle">
+        <settingConfig type="numeric" min="1" max="50" />
+    </setting>
+</settings>

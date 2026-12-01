@@ -1,0 +1,11 @@
+<strings>
+    <string id="AppName">Podcast 2</string>
+    <string id="PlayActive">Play Active Playlist</string>
+    <string id="SyncWifi">Sync via Wi-Fi</string>
+    <string id="PlaylistsMenu">Playlists &amp; Episodes</string>
+    <string id="PairAccount">Link Account (6-Digit Code)</string>
+    <string id="CleanCompleted">Clean Played Audio</string>
+    <string id="SetServerUrlTitle">Sync Server URL (HTTPS)</string>
+    <string id="SetSyncKeyTitle">Account Sync Key</string>
+    <string id="SetMaxEpTitle">Max Episodes per Playlist</string>
+</strings>

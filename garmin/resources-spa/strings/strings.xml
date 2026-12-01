@@ -1,0 +1,11 @@
+<strings>
+    <string id="AppName">Podcast 2</string>
+    <string id="PlayActive">Escuchar lista activa</string>
+    <string id="SyncWifi">Sincronizar por Wi-Fi</string>
+    <string id="PlaylistsMenu">Listas y episodios</string>
+    <string id="PairAccount">Vincular cuenta (Código)</string>
+    <string id="CleanCompleted">Limpiar escuchados</string>
+    <string id="SetServerUrlTitle">URL Servidor Sincronización (HTTPS)</string>
+    <string id="SetSyncKeyTitle">Identificador de Cuenta (Sync Key)</string>
+    <string id="SetMaxEpTitle">Máximo de episodios en el reloj</string>
+</strings>

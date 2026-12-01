@@ -1,0 +1,12 @@
+{
+  "name": "podcast2-sync-backend",
+  "version": "1.0.0",
+  "description": "Servicio HTTPS/HTTP de sincronizacion para Podcast 2 (Android, Web y Garmin Forerunner 970)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

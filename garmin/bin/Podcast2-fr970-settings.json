@@ -1,0 +1,73 @@
+{
+  "settings" : [ {
+    "key" : "ServerUrl",
+    "valueType" : "string",
+    "defaultValue" : "https://eduardocvk.github.io/podcast2",
+    "configTitle" : "SetServerUrlTitle",
+    "configPrompt" : null,
+    "configType" : "alphaNumeric",
+    "configError" : null,
+    "configHelpUrl" : null,
+    "configReadonly" : false,
+    "configRequired" : false,
+    "configOptions" : null,
+    "configMin" : null,
+    "configMax" : null,
+    "configMaxLength" : null
+  }, {
+    "key" : "SyncKey",
+    "valueType" : "string",
+    "defaultValue" : "demo-edu-970",
+    "configTitle" : "SetSyncKeyTitle",
+    "configPrompt" : null,
+    "configType" : "alphaNumeric",
+    "configError" : null,
+    "configHelpUrl" : null,
+    "configReadonly" : false,
+    "configRequired" : false,
+    "configOptions" : null,
+    "configMin" : null,
+    "configMax" : null,
+    "configMaxLength" : null
+  }, {
+    "key" : "MaxEpisodes",
+    "valueType" : "number",
+    "defaultValue" : 12,
+    "configTitle" : "SetMaxEpTitle",
+    "configPrompt" : null,
+    "configType" : "numeric",
+    "configError" : null,
+    "configHelpUrl" : null,
+    "configReadonly" : false,
+    "configRequired" : false,
+    "configOptions" : null,
+    "configMin" : 1,
+    "configMax" : 50,
+    "configMaxLength" : null
+  } ],
+  "supportsLiveValidation" : false,
+  "languages" : {
+    "spa" : {
+      "PlayActive" : "Escuchar lista activa",
+      "CleanCompleted" : "Limpiar escuchados",
+      "SyncWifi" : "Sincronizar por Wi-Fi",
+      "PlaylistsMenu" : "Listas y episodios",
+      "SetSyncKeyTitle" : "Identificador de Cuenta (Sync Key)",
+      "SetMaxEpTitle" : "Máximo de episodios en el reloj",
+      "SetServerUrlTitle" : "URL Servidor Sincronización (HTTPS)",
+      "PairAccount" : "Vincular cuenta (Código)",
+      "AppName" : "Podcast 2"
+    },
+    "valyrian" : {
+      "PlayActive" : "Play Active Playlist",
+      "CleanCompleted" : "Clean Played Audio",
+      "SyncWifi" : "Sync via Wi-Fi",
+      "PlaylistsMenu" : "Playlists & Episodes",
+      "SetSyncKeyTitle" : "Account Sync Key",
+      "SetMaxEpTitle" : "Max Episodes per Playlist",
+      "SetServerUrlTitle" : "Sync Server URL (HTTPS)",
+      "PairAccount" : "Link Account (6-Digit Code)",
+      "AppName" : "Podcast 2"
+    }
+  }
+}

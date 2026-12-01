@@ -1,0 +1,5 @@
+<properties>
+    <property id="ServerUrl" type="string">https://eduardocvk.github.io/podcast2</property>
+    <property id="SyncKey" type="string">demo-edu-970</property>
+    <property id="MaxEpisodes" type="number">12</property>
+</properties>

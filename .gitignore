@@ -1,0 +1,16 @@
+# Android build intermediates
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# Garmin build intermediates (keep releases/ and web/downloads/)
+garmin/bin/gen/
+garmin/bin/mir/
+garmin/bin/internal-mir/
+garmin/bin/external-mir/
+garmin/bin/*.debug.xml
+
+# Backend runtime data
+backend/node_modules/
+backend/data/
