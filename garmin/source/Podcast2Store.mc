@@ -2,18 +2,19 @@ import Toybox.Application;
 import Toybox.Application.Properties;
 import Toybox.Application.Storage;
 import Toybox.Lang;
-import Toybox.Math;
 import Toybox.Media;
 
 module Podcast2Store {
+    const DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbweddy3UdaRMTtlG4gxtBGMGd43-OIdZN7S-H2DsF5G6M_SWNcTKnwWzWGpDX9gYqL_Mg/exec";
+    const DEFAULT_SYNC_CODE = "970454";
+
     const KEY_PLAYLISTS = "p2_playlists";
     const KEY_EPISODES = "p2_episodes";
     const KEY_CACHED_REFS = "p2_cached_refs";   // episodeId -> contentRefId
     const KEY_RESUME_POS = "p2_resume_pos";     // episodeId -> seconds
     const KEY_REPORTS = "p2_pending_reports";   // Array of Dictionaries
     const KEY_ACTIVE_PL = "p2_active_pl";
-    const KEY_PAIR_CODE = "p2_pair_code";
-    const KEY_DEVICE_TOKEN = "p2_dev_token";
+    const KEY_SYNC_CODE = "p2_sync_code_v2";
     const KEY_LAST_SYNC = "p2_last_sync";
 
     function ensureDefaults() as Void {
@@ -23,29 +24,13 @@ module Podcast2Store {
                     "id" => "pl-correr",
                     "name" => "Correr",
                     "maxEpisodes" => 12,
-                    "episodeIds" => ["ep-running-focus-01", "ep-historia-maraton-02"]
+                    "episodeIds" => []
                 }
             ];
             Storage.setValue(KEY_PLAYLISTS, defaultPls);
         }
         if (Storage.getValue(KEY_EPISODES) == null) {
-            var defaultEps = {
-                "ep-running-focus-01" => {
-                    "id" => "ep-running-focus-01",
-                    "title" => "Foco mental en tiradas largas",
-                    "podcast" => "Entiende Tu Mente",
-                    "durationSec" => 1260,
-                    "audioUrl" => "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
-                },
-                "ep-historia-maraton-02" => {
-                    "id" => "ep-historia-maraton-02",
-                    "title" => "De Filipides al GPS moderno",
-                    "podcast" => "La ContraCronica",
-                    "durationSec" => 2140,
-                    "audioUrl" => "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"
-                }
-            };
-            Storage.setValue(KEY_EPISODES, defaultEps);
+            Storage.setValue(KEY_EPISODES, {});
         }
         if (Storage.getValue(KEY_CACHED_REFS) == null) {
             Storage.setValue(KEY_CACHED_REFS, {});
@@ -59,37 +44,43 @@ module Podcast2Store {
         if (Storage.getValue(KEY_ACTIVE_PL) == null) {
             Storage.setValue(KEY_ACTIVE_PL, "pl-correr");
         }
-        if (Storage.getValue(KEY_PAIR_CODE) == null) {
-            generateLocalPairCode();
+        if (Storage.getValue(KEY_LAST_SYNC) == null) {
+            Storage.setValue(KEY_LAST_SYNC, "Pulsa Sincronizar Wi-Fi");
         }
-    }
-
-    function generateLocalPairCode() as String {
-        var n = 100000 + (Math.rand() % 900000);
-        if (n < 100000) { n = n + 100000; }
-        var code = n.format("%06d");
-        Storage.setValue(KEY_PAIR_CODE, code);
-        return code;
     }
 
     function getServerUrl() as String {
         try {
             var v = Properties.getValue("ServerUrl");
-            if (v instanceof String && v.length() > 0) {
-                return v;
+            if (v instanceof String && v.length() > 8) {
+                // Auto-migrate from v1.0 static github.io placeholder to real Cloud Sync URL
+                if (v.find("github.io") == null) {
+                    return v;
+                }
             }
         } catch (e) {}
-        return "https://eduardocvk.github.io/podcast2";
+        return DEFAULT_CLOUD_URL;
     }
 
     function getSyncKey() as String {
+        var localCode = Storage.getValue(KEY_SYNC_CODE);
+        if (localCode instanceof String && localCode.length() >= 4) {
+            return localCode;
+        }
         try {
             var v = Properties.getValue("SyncKey");
-            if (v instanceof String && v.length() > 0) {
+            if (v instanceof String && v.length() >= 4 && !v.equals("demo-edu-970")) {
                 return v;
             }
         } catch (e) {}
-        return "demo-edu-970";
+        return DEFAULT_SYNC_CODE;
+    }
+
+    function setSyncKey(newCode as String) as Void {
+        Storage.setValue(KEY_SYNC_CODE, newCode);
+        try {
+            Properties.setValue("SyncKey", newCode);
+        } catch (e) {}
     }
 
     function getMaxEpisodes() as Number {
@@ -145,19 +136,20 @@ module Podcast2Store {
 
     function getPendingDownloadIds() as Array<String> {
         var pls = getPlaylists();
+        var eps = getEpisodesMap();
         var refs = getCachedRefs();
         var maxEp = getMaxEpisodes();
         var pending = [] as Array<String>;
 
         for (var i = 0; i < pls.size(); i++) {
             var pl = pls[i] as Dictionary;
-            var ids = pl["episodeIds"] as Array;
+            var ids = pl["episodeIds"] as Array?;
             if (ids != null) {
                 var limit = ids.size();
                 if (limit > maxEp) { limit = maxEp; }
                 for (var j = 0; j < limit; j++) {
                     var epId = ids[j] as String;
-                    if (refs[epId] == null && pending.indexOf(epId) < 0) {
+                    if (refs[epId] == null && eps[epId] != null && pending.indexOf(epId) < 0) {
                         pending.add(epId);
                     }
                 }
@@ -198,12 +190,11 @@ module Podcast2Store {
         }
     }
 
-    // Rule Row 23: Al terminar un episodio -> Quitar de la playlist y borrar si esta descargado
     function removeAndDeleteEpisode(epId as String) as Void {
         var pls = getPlaylists();
         for (var i = 0; i < pls.size(); i++) {
             var pl = pls[i] as Dictionary;
-            var ids = pl["episodeIds"] as Array;
+            var ids = pl["episodeIds"] as Array?;
             if (ids != null) {
                 var filtered = [];
                 for (var j = 0; j < ids.size(); j++) {

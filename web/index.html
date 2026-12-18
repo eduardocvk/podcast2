@@ -56,8 +56,8 @@
         <a class="btn btn-garmin" href="studio.html" style="justify-content:center;">
           📐 Mockups Editables y Checklist
         </a>
-        <a class="btn" href="downloads/Podcast2-Android-v1.0.apk" download style="justify-content:center;">
-          📱 Descargar APK Android
+        <a class="btn" href="downloads/Podcast2-Android-v1.1.apk" download style="justify-content:center;">
+          📱 Descargar APK Android (v1.1)
         </a>
         <a class="btn" href="downloads/Podcast2.iq" download style="justify-content:center;">
           ⌚ Descargar Garmin (.iq)
@@ -70,15 +70,19 @@
       <header class="topbar">
         <div>
           <h1 id="viewTitle" style="margin:0;font-size:1.3rem;">Playlists Sincronizadas</h1>
-          <div id="syncStatusText" style="font-size:0.78rem;color:var(--muted);margin-top:0.18rem;">
-            Cuenta activa: <code id="activeSyncKeyLabel">demo-edu-970</code> · Al terminar episodio: quitar de playlist y borrar descarga
+          <div id="syncStatusText" style="font-size:0.8rem;color:#86efac;margin-top:0.22rem;font-weight:500;">
+            Conectando con la nube...
           </div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
-          <button class="btn" onclick="openRssModal()">➕ Añadir RSS / Privado</button>
-          <button class="btn" onclick="triggerOpmlImport()">📥 Importar OPML</button>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;">
+          <button class="btn btn-garmin" onclick="promptChangeSyncCode()" title="Usa este mismo código en la app Android y en tu Garmin 970">
+            🔑 Código Sync: <strong id="activeSyncKeyLabel" style="letter-spacing:0.08em;">970454</strong> ✏️
+          </button>
+          <button class="btn" onclick="pullFromCloud(true)" title="Descargar cambios hechos en el móvil o en el Garmin 970">📥 Traer de Nube</button>
+          <button class="btn btn-primary" onclick="pushToCloud(true)">☁️ Sincronizar ahora</button>
+          <button class="btn" onclick="openRssModal()">➕ RSS</button>
+          <button class="btn" onclick="triggerOpmlImport()">📥 OPML</button>
           <input type="file" id="opmlFileInput" accept=".opml,.xml" style="display:none" onchange="handleOpmlFile(event)" />
-          <button class="btn btn-primary" onclick="syncNow()">🔄 Sincronizar ahora</button>
         </div>
       </header>
 

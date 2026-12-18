@@ -22,9 +22,9 @@ class Podcast2HomeView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
 
-        // Top Accent Header
+        // Top Header with active 6-digit Sync Code!
         dc.setColor(0x00B4D8, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, (h * 11) / 100, Graphics.FONT_XTINY, "PODCAST 2 · FR970", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, (h * 11) / 100, Graphics.FONT_XTINY, "PODCAST 2 · COD " + Podcast2Store.getSyncKey(), Graphics.TEXT_JUSTIFY_CENTER);
 
         var pl = Podcast2Store.getActivePlaylist();
         var plName = "Correr";
@@ -47,33 +47,27 @@ class Podcast2HomeView extends WatchUi.View {
             }
         }
 
-        // Active Playlist Name (Playrun bold central focus)
+        // Active Playlist Name
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, (h * 26) / 100, Graphics.FONT_MEDIUM, plName, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, (h * 25) / 100, Graphics.FONT_MEDIUM, plName, Graphics.TEXT_JUSTIFY_CENTER);
 
-        // Ready vs Max Episodes pill
+        // Ready vs Total Episodes in Playlist
         var statusColor = (readyCount == totalInPl && totalInPl > 0) ? 0x22C55E : 0xF97316;
         dc.setColor(statusColor, Graphics.COLOR_TRANSPARENT);
-        var readyStr = readyCount.toString() + "/" + totalInPl.toString() + " listos (max " + Podcast2Store.getMaxEpisodes().toString() + ")";
-        dc.drawText(cx, (h * 43) / 100, Graphics.FONT_SMALL, readyStr, Graphics.TEXT_JUSTIFY_CENTER);
+        var readyStr = readyCount.toString() + "/" + totalInPl.toString() + " descargados";
+        dc.drawText(cx, (h * 42) / 100, Graphics.FONT_SMALL, readyStr, Graphics.TEXT_JUSTIFY_CENTER);
 
-        // Pending warning if needed (Row 75: Aviso de episodios pendientes)
-        var pending = Podcast2Store.getPendingDownloadIds();
-        if (pending.size() > 0) {
-            dc.setColor(0xF97316, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, (h * 57) / 100, Graphics.FONT_XTINY, pending.size().toString() + " ep. pendientes Wi-Fi", Graphics.TEXT_JUSTIFY_CENTER);
-        } else {
-            dc.setColor(0x86EFAC, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, (h * 57) / 100, Graphics.FONT_XTINY, "Todo sincronizado offline", Graphics.TEXT_JUSTIFY_CENTER);
-        }
+        // Exact last sync status / diagnostic line
+        var lastStatus = Storage.getValue(Podcast2Store.KEY_LAST_SYNC);
+        var statusLine = (lastStatus instanceof String) ? lastStatus : "Pulsa Sincronizar Wi-Fi";
+        dc.setColor(0x94A3B8, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, (h * 56) / 100, Graphics.FONT_XTINY, statusLine, Graphics.TEXT_JUSTIFY_CENTER);
 
-        // Divider line
         dc.setColor(0x26334D, Graphics.COLOR_TRANSPARENT);
-        dc.drawLine((w * 20) / 100, (h * 69) / 100, (w * 80) / 100, (h * 69) / 100);
+        dc.drawLine((w * 20) / 100, (h * 68) / 100, (w * 80) / 100, (h * 68) / 100);
 
-        // Action hint
         dc.setColor(0x00B4D8, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, (h * 74) / 100, Graphics.FONT_TINY, "START: Opciones / Escuchar", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, (h * 73) / 100, Graphics.FONT_TINY, "START: Sincronizar / Opciones", Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
@@ -96,11 +90,12 @@ class Podcast2HomeDelegate extends WatchUi.BehaviorDelegate {
     }
 
     private function openMainMenu() as Void {
-        var menu = new WatchUi.Menu2({ :title => "Podcast 2" });
-        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.PlayActive) as String, "Reproductor Garmin", "play", null));
-        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.SyncWifi) as String, "Subir progreso y bajar MP3", "sync", null));
-        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.PlaylistsMenu) as String, "Elegir lista o episodio", "lists", null));
-        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.PairAccount) as String, "Codigo 6 digitos", "pair", null));
+        var code = Podcast2Store.getSyncKey();
+        var menu = new WatchUi.Menu2({ :title => "Cod: " + code });
+        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.SyncWifi) as String, "Traer lista Correr por Wi-Fi", "sync", null));
+        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.PlayActive) as String, "Abrir reproductor Garmin", "play", null));
+        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.PlaylistsMenu) as String, "Ver episodios descargados", "lists", null));
+        menu.addItem(new WatchUi.MenuItem("Codigo Sync: " + code, "Cambiar codigo 6 digitos", "pair", null));
         WatchUi.pushView(menu, new Podcast2MainMenuDelegate(), WatchUi.SLIDE_UP);
     }
 }
@@ -112,18 +107,22 @@ class Podcast2MainMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     public function onSelect(item as WatchUi.MenuItem) as Void {
         var id = item.getId();
-        if ("play".equals(id)) {
+        if ("sync".equals(id)) {
+            // Launch Wi-Fi Sync Mode directly WITHOUT popView race condition!
+            if (Communications has :startSync2) {
+                Communications.startSync2({ :message => "Sincronizando Correr..." });
+            } else {
+                Communications.startSync();
+            }
+        } else if ("play".equals(id)) {
             var pl = Podcast2Store.getActivePlaylist();
-            var plId = (pl != null) ? pl["id"] : "pl-correr";
+            var plId = (pl != null && pl["id"] != null) ? pl["id"] : "pl-correr";
             Media.startPlayback(plId as Application.PersistableType);
-        } else if ("sync".equals(id)) {
-            WatchUi.popView(WatchUi.SLIDE_DOWN);
-            Communications.startSync();
         } else if ("lists".equals(id)) {
             openPlaylistsSubMenu();
         } else if ("pair".equals(id)) {
-            var pView = new Podcast2PairingView();
-            WatchUi.pushView(pView, new Podcast2PairingDelegate(pView), WatchUi.SLIDE_LEFT);
+            var pView = new Podcast2CodeEditorView();
+            WatchUi.pushView(pView, new Podcast2CodeEditorDelegate(pView), WatchUi.SLIDE_LEFT);
         }
     }
 
@@ -135,10 +134,10 @@ class Podcast2MainMenuDelegate extends WatchUi.Menu2InputDelegate {
 
         for (var i = 0; i < pls.size(); i++) {
             var pl = pls[i] as Dictionary;
-            var name = pl["name"] as String;
+            var name = (pl["name"] != null) ? (pl["name"] as String) : "Correr";
             var ids = pl["episodeIds"] as Array?;
             var count = (ids != null) ? ids.size() : 0;
-            menu.addItem(new WatchUi.MenuItem("[Lista] " + name, count.toString() + " episodios", "pl:" + (pl["id"] as String), null));
+            menu.addItem(new WatchUi.MenuItem("[Lista] " + name, count.toString() + " en la nube", "pl:" + (pl["id"] as String), null));
 
             if (ids != null) {
                 var maxEp = Podcast2Store.getMaxEpisodes();
@@ -148,7 +147,7 @@ class Podcast2MainMenuDelegate extends WatchUi.Menu2InputDelegate {
                     var epId = ids[j] as String;
                     var info = eps[epId] as Dictionary?;
                     var epTitle = (info != null && info["title"] != null) ? (info["title"] as String) : epId;
-                    var subLbl = (refs[epId] != null) ? "Listo offline" : "Pendiente Wi-Fi";
+                    var subLbl = (refs[epId] != null) ? "Descargado OK (Tocar)" : "Falta sincronizar Wi-Fi";
                     menu.addItem(new WatchUi.MenuItem(epTitle, subLbl, "ep:" + epId, null));
                 }
             }
@@ -173,47 +172,60 @@ class Podcast2PlaylistsSubDelegate extends WatchUi.Menu2InputDelegate {
             var epId = rawId.substring(3, rawId.length());
             var refs = Podcast2Store.getCachedRefs();
             if (refs[epId] != null) {
-                Media.startPlayback(epId);
+                Media.startPlayback(epId as Application.PersistableType);
             } else {
-                Communications.startSync();
+                if (Communications has :startSync2) {
+                    Communications.startSync2({ :message => "Descargando episodio..." });
+                } else {
+                    Communications.startSync();
+                }
             }
         }
     }
 }
 
-class Podcast2PairingView extends WatchUi.View {
+// Interactive 6-digit Sync Code Editor right on the Garmin 970 watch!
+// UP / DOWN changes current digit (0-9), START moves to next digit and saves!
+class Podcast2CodeEditorView extends WatchUi.View {
+    public var digits as Array<Number>;
+    public var cursor as Number;
+
     public function initialize() {
         View.initialize();
-        requestRemoteCodeIfPossible();
-    }
+        digits = [9, 7, 0, 4, 5, 4];
+        cursor = 0;
 
-    public function requestRemoteCodeIfPossible() as Void {
-        var serverUrl = Podcast2Store.getServerUrl();
-        if (serverUrl.find("http") == 0) {
-            var options = {
-                :method => Communications.HTTP_REQUEST_METHOD_POST,
-                :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },
-                :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
-            };
-            Communications.makeWebRequest(
-                serverUrl + "/api/v1/garmin/pair/request",
-                { "model" => "Garmin Forerunner 970" },
-                options,
-                method(:onCodeReceived)
-            );
+        var current = Podcast2Store.getSyncKey();
+        var chars = current.toCharArray();
+        for (var i = 0; i < 6 && i < chars.size(); i++) {
+            var c = chars[i].toNumber() - 48; // '0' == 48
+            if (c >= 0 && c <= 9) {
+                digits[i] = c;
+            }
         }
     }
 
-    public function onCodeReceived(responseCode as Number, data as Dictionary or String or Null) as Void {
-        if (responseCode == 200 && data instanceof Dictionary) {
-            if (data["code"] != null) {
-                Storage.setValue(Podcast2Store.KEY_PAIR_CODE, data["code"].toString());
-            }
-            if (data["deviceToken"] != null) {
-                Storage.setValue(Podcast2Store.KEY_DEVICE_TOKEN, data["deviceToken"].toString());
-            }
+    public function adjustDigit(delta as Number) as Void {
+        var v = digits[cursor] + delta;
+        if (v > 9) { v = 0; }
+        if (v < 0) { v = 9; }
+        digits[cursor] = v;
+        WatchUi.requestUpdate();
+    }
+
+    public function nextOrSave() as Boolean {
+        if (cursor < 5) {
+            cursor = cursor + 1;
             WatchUi.requestUpdate();
+            return false;
         }
+        var built = "";
+        for (var i = 0; i < 6; i++) {
+            built = built + digits[i].toString();
+        }
+        Podcast2Store.setSyncKey(built);
+        Storage.setValue(Podcast2Store.KEY_LAST_SYNC, "Cod guardado: " + built);
+        return true;
     }
 
     public function onUpdate(dc as Graphics.Dc) as Void {
@@ -225,33 +237,55 @@ class Podcast2PairingView extends WatchUi.View {
         dc.clear();
 
         dc.setColor(0x00B4D8, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, (h * 18) / 100, Graphics.FONT_TINY, "VINCULAR CUENTA", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, (h * 16) / 100, Graphics.FONT_TINY, "CODIGO SYNC (PC/MOVIL)", Graphics.TEXT_JUSTIFY_CENTER);
 
         dc.setColor(0x94A3B8, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, (h * 33) / 100, Graphics.FONT_XTINY, "Introduce en Web o Android:", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, (h * 30) / 100, Graphics.FONT_XTINY, "UP/DOWN: Numero · START: Sig.", Graphics.TEXT_JUSTIFY_CENTER);
 
-        var code = Storage.getValue(Podcast2Store.KEY_PAIR_CODE);
-        var codeStr = (code != null) ? code.toString() : Podcast2Store.generateLocalPairCode();
-        dc.setColor(0xF97316, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, (h * 47) / 100, Graphics.FONT_NUMBER_MEDIUM, codeStr, Graphics.TEXT_JUSTIFY_CENTER);
+        var startX = (w * 17) / 100;
+        var stepX = (w * 13) / 100;
+        var yPos = (h * 45) / 100;
 
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, (h * 74) / 100, Graphics.FONT_XTINY, "START: Nuevo codigo", Graphics.TEXT_JUSTIFY_CENTER);
+        for (var i = 0; i < 6; i++) {
+            var x = startX + (i * stepX);
+            if (i == cursor) {
+                dc.setColor(0xF97316, Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(x - 12, yPos + 48, x + 12, yPos + 48);
+            } else {
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            }
+            dc.drawText(x, yPos, Graphics.FONT_NUMBER_MEDIUM, digits[i].toString(), Graphics.TEXT_JUSTIFY_CENTER);
+        }
+
+        var stepHint = (cursor < 5) ? ("Digito " + (cursor + 1).toString() + "/6") : "START: Guardar codigo";
+        dc.setColor(0x86EFAC, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, (h * 74) / 100, Graphics.FONT_XTINY, stepHint, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 
-class Podcast2PairingDelegate extends WatchUi.BehaviorDelegate {
-    private var _view as Podcast2PairingView;
+class Podcast2CodeEditorDelegate extends WatchUi.BehaviorDelegate {
+    private var _view as Podcast2CodeEditorView;
 
-    public function initialize(view as Podcast2PairingView) {
+    public function initialize(view as Podcast2CodeEditorView) {
         BehaviorDelegate.initialize();
         _view = view;
     }
 
+    public function onPreviousPage() as Boolean {
+        _view.adjustDigit(1);
+        return true;
+    }
+
+    public function onNextPage() as Boolean {
+        _view.adjustDigit(-1);
+        return true;
+    }
+
     public function onSelect() as Boolean {
-        Podcast2Store.generateLocalPairCode();
-        _view.requestRemoteCodeIfPossible();
-        WatchUi.requestUpdate();
+        var done = _view.nextOrSave();
+        if (done) {
+            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        }
         return true;
     }
 }

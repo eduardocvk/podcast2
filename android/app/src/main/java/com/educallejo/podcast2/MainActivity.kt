@@ -90,7 +90,7 @@ fun Podcast2App() {
     var currentTab by remember { mutableIntStateOf(0) } // 0:Listas 1:Podcasts 2:Episodios 3:Descargas 4:Garmin
     var selectedPlaylistId by remember { mutableStateOf(appState.playlists.firstOrNull()?.id ?: "pl-correr") }
     var episodeFilter by remember { mutableStateOf("unplayed") }
-    var syncBanner by remember { mutableStateOf("Cuenta: ${appState.syncKey}") }
+    var syncBanner by remember { mutableStateOf("Código Sync: ${appState.syncKey}") }
 
     var activeEpisodeId by remember { mutableStateOf<String?>(null) }
     var activePlaylistId by remember { mutableStateOf<String?>(null) }
@@ -103,12 +103,42 @@ fun Podcast2App() {
     var showFullPlayerSheet by remember { mutableStateOf(false) }
     var showAddRssDialog by remember { mutableStateOf(false) }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
+    var showSyncCodeDialog by remember { mutableStateOf(false) }
 
     var mediaController by remember { mutableStateOf<MediaController?>(null) }
+
+    fun saveLocalOnly(newState: AppStateModel) {
+        appState = newState
+        PodcastRepository.save(context, newState)
+    }
 
     fun updateState(newState: AppStateModel) {
         appState = newState
         PodcastRepository.save(context, newState)
+        scope.launch {
+            val (_, msg) = PodcastRepository.syncWithCloud(newState)
+            syncBanner = msg
+        }
+    }
+
+    fun pullCloudNow(customCode: String? = null) {
+        scope.launch {
+            val targetState = if (!customCode.isNullOrBlank()) appState.copy(syncKey = customCode.trim()) else appState
+            syncBanner = "📥 Descargando código ${targetState.syncKey}..."
+            val (remote, msg) = PodcastRepository.pullFromCloud(targetState)
+            if (remote != null) {
+                saveLocalOnly(remote)
+                if (remote.playlists.none { it.id == selectedPlaylistId }) {
+                    selectedPlaylistId = remote.playlists.firstOrNull()?.id ?: "pl-correr"
+                }
+            }
+            syncBanner = msg
+        }
+    }
+
+    // Auto-pull from PC/Cloud on app startup
+    LaunchedEffect(Unit) {
+        pullCloudNow()
     }
 
     // Connect MediaController to PlaybackService (Media3 background + lockscreen + headphones)
@@ -192,7 +222,7 @@ fun Podcast2App() {
                 val prev = appState.episodeStates[id] ?: EpisodeProgress()
                 val updated = appState.episodeStates.toMutableMap()
                 updated[id] = prev.copy(positionSec = pos, durationSec = if (dur > 0) dur else prev.durationSec, sourceDevice = "android")
-                updateState(appState.copy(episodeStates = updated))
+                saveLocalOnly(appState.copy(episodeStates = updated))
             }
             delay(2000L)
         }
@@ -309,20 +339,14 @@ fun Podcast2App() {
                     }
                 },
                 actions = {
+                    TextButton(onClick = { showSyncCodeDialog = true }) {
+                        Text("🔑 ${appState.syncKey}", color = GarminCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                     IconButton(onClick = { showAddRssDialog = true }) {
                         Icon(Icons.Default.RssFeed, contentDescription = "Añadir RSS", tint = OrangeAccent)
                     }
-                    IconButton(onClick = { importOpmlLauncher.launch(arrayOf("text/*", "application/xml", "*/*")) }) {
-                        Icon(Icons.Default.FileUpload, contentDescription = "Importar OPML", tint = TextPrimary)
-                    }
-                    IconButton(onClick = {
-                        scope.launch {
-                            syncBanner = "Sincronizando..."
-                            val (_, msg) = PodcastRepository.syncWithCloud(appState)
-                            syncBanner = msg
-                        }
-                    }) {
-                        Icon(Icons.Default.Sync, contentDescription = "Sincronizar", tint = GarminCyan)
+                    IconButton(onClick = { pullCloudNow() }) {
+                        Icon(Icons.Default.Sync, contentDescription = "Sincronizar con PC y Reloj", tint = GarminCyan)
                     }
                 }
             )
@@ -441,9 +465,10 @@ fun Podcast2App() {
                 4 -> GarminAndSyncTab(
                     appState = appState,
                     onUpdateState = ::updateState,
+                    onPullCloud = { code -> pullCloudNow(code) },
                     onSyncCloud = {
                         scope.launch {
-                            syncBanner = "Sincronizando..."
+                            syncBanner = "☁️ Subiendo a la nube..."
                             val (_, msg) = PodcastRepository.syncWithCloud(appState)
                             syncBanner = msg
                         }
@@ -490,6 +515,41 @@ fun Podcast2App() {
                     updateState(appState.copy(subscriptions = listOf(newSub) + appState.subscriptions.filterNot { it.feedUrl == url }, episodes = mergedEps))
                     Toast.makeText(context, "Añadido «$title» (${eps.size} episodios)", Toast.LENGTH_SHORT).show()
                 }
+            }
+        )
+    }
+
+    if (showSyncCodeDialog) {
+        var codeField by remember { mutableStateOf(appState.syncKey) }
+        AlertDialog(
+            onDismissRequest = { showSyncCodeDialog = false },
+            title = { Text("🔑 Sincronizar con PC y Garmin") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Escribe el mismo código de 6 dígitos que ves arriba en la Web de tu ordenador (por defecto 970454):", fontSize = 13.sp, color = TextMuted)
+                    OutlinedTextField(
+                        value = codeField,
+                        onValueChange = { codeField = it },
+                        label = { Text("Código de 6 dígitos") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (codeField.isNotBlank()) {
+                        showSyncCodeDialog = false
+                        pullCloudNow(codeField.trim())
+                    }
+                }) { Text("📥 Traer listas del PC") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    if (codeField.isNotBlank()) {
+                        showSyncCodeDialog = false
+                        updateState(appState.copy(syncKey = codeField.trim()))
+                    }
+                }) { Text("☁️ Subir mis listas") }
             }
         )
     }
@@ -843,35 +903,37 @@ fun DownloadsTab(
 fun GarminAndSyncTab(
     appState: AppStateModel,
     onUpdateState: (AppStateModel) -> Unit,
+    onPullCloud: (String) -> Unit,
     onSyncCloud: () -> Unit
 ) {
-    var pairCode by remember { mutableStateOf("") }
-    var syncKeyInput by remember { mutableStateOf(appState.syncKey) }
-    var backendInput by remember { mutableStateOf(appState.backendUrl) }
+    var syncKeyInput by remember(appState.syncKey) { mutableStateOf(appState.syncKey) }
+    var backendInput by remember(appState.backendUrl) { mutableStateOf(appState.backendUrl) }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("⌚ Vincular Garmin Forerunner 970", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = GarminCyan)
-                    Text("Abre «Podcast 2» en tu Garmin 970 e introduce el código temporal de 6 dígitos:", fontSize = 12.sp, color = TextMuted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = pairCode, onValueChange = { pairCode = it }, label = { Text("Código 6 dígitos") }, modifier = Modifier.weight(1f), singleLine = true)
-                        Button(onClick = {
-                            if (pairCode.length >= 4) {
-                                val dev = GarminDeviceModel("garmin-$pairCode", "Garmin Forerunner 970", pairCode, "Recién vinculado", 12)
-                                onUpdateState(appState.copy(devices = appState.devices.filterNot { it.pairedCode == pairCode } + dev))
-                                pairCode = ""
-                            }
-                        }) { Text("Vincular") }
-                    }
-                    appState.devices.forEach { d ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("✓ ${d.name} (${d.pairedCode}) · máx ${d.maxEpisodes} ep.", fontSize = 13.sp)
-                            TextButton(onClick = { onUpdateState(appState.copy(devices = appState.devices.filterNot { it.id == d.id })) }) {
-                                Text("Desvincular", color = Color(0xFFFCA5A5))
-                            }
-                        }
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("🔑 Sincronizar Móvil ↔ Ordenador ↔ Garmin 970", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = GarminCyan)
+                    Text("Usa el mismo Código de 6 dígitos en la Web del ordenador, aquí en el móvil y en tu Garmin 970:", fontSize = 12.sp, color = TextMuted)
+                    OutlinedTextField(
+                        value = syncKeyInput,
+                        onValueChange = { syncKeyInput = it },
+                        label = { Text("Código de Sincronización (6 dígitos)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { onPullCloud(syncKeyInput.trim()) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("📥 Traer del PC", fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                onUpdateState(appState.copy(syncKey = syncKeyInput.trim(), backendUrl = backendInput.trim()))
+                                onSyncCloud()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("☁️ Subir a Nube", fontSize = 12.sp) }
                     }
                 }
             }
@@ -880,16 +942,16 @@ fun GarminAndSyncTab(
         item {
             Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("☁️ Sincronización con Web y Reloj", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    OutlinedTextField(value = syncKeyInput, onValueChange = { syncKeyInput = it }, label = { Text("Cuenta / Sync Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = backendInput, onValueChange = { backendInput = it }, label = { Text("URL Servidor Sync") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    Button(
-                        onClick = {
-                            onUpdateState(appState.copy(syncKey = syncKeyInput.trim(), backendUrl = backendInput.trim()))
-                            onSyncCloud()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Guardar y Sincronizar Ahora") }
+                    Text("⌚ Relojes Vinculados y Servidor Cloud", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    appState.devices.forEach { d ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("✓ ${d.name} (Código ${appState.syncKey}) · máx ${d.maxEpisodes} ep.", fontSize = 13.sp)
+                            TextButton(onClick = { onUpdateState(appState.copy(devices = appState.devices.filterNot { it.id == d.id })) }) {
+                                Text("Desvincular", color = Color(0xFFFCA5A5))
+                            }
+                        }
+                    }
+                    OutlinedTextField(value = backendInput, onValueChange = { backendInput = it }, label = { Text("URL Cloud Sync 24/7") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 }
             }
         }

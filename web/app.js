@@ -1,7 +1,8 @@
 /* Podcast 2 — Complete Web Application (Playlists, OPML, Variable Speed, Discovery, RSS, Garmin 970 & Cloud Sync) */
 
-const STORAGE_KEY = 'podcast2_web_state_v1';
-const CONFIG_KEY = 'podcast2_sync_cfg_v1';
+const STORAGE_KEY = 'podcast2_web_state_v2';
+const CONFIG_KEY = 'podcast2_sync_cfg_v2';
+const DEFAULT_CLOUD_URL = 'https://script.google.com/macros/s/AKfycbweddy3UdaRMTtlG4gxtBGMGd43-OIdZN7S-H2DsF5G6M_SWNcTKnwWzWGpDX9gYqL_Mg/exec';
 
 const DEFAULT_STATE = {
   revision: 1,
@@ -161,12 +162,17 @@ const DEFAULT_STATE = {
 
 let appState = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || structuredClone(DEFAULT_STATE);
 let syncConfig = JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null') || {
-  mode: 'local_or_backend', // 'backend' | 'gist'
-  backendUrl: 'http://localhost:8787',
-  syncKey: 'demo-edu-970',
+  cloudUrl: DEFAULT_CLOUD_URL,
+  syncKey: '970454',
   gistId: '',
   githubToken: ''
 };
+if (!syncConfig.cloudUrl || syncConfig.cloudUrl.includes('localhost')) {
+  syncConfig.cloudUrl = DEFAULT_CLOUD_URL;
+}
+if (!syncConfig.syncKey || syncConfig.syncKey === 'demo-edu-970') {
+  syncConfig.syncKey = '970454';
+}
 
 let currentView = 'playlists';
 let selectedPlaylistId = appState.playlists[0]?.id || 'pl-correr';
@@ -178,12 +184,17 @@ let shuffleEnabled = false;
 let repeatMode = 'off'; // 'off' | 'all' | 'one'
 let lastPausedTimestamp = 0;
 let dragIdx = null;
+let autoPushTimer = null;
 
-function persist() {
+function persist(scheduleCloudPush = true) {
   appState.updatedAt = new Date().toISOString();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
   localStorage.setItem(CONFIG_KEY, JSON.stringify(syncConfig));
   updateSidebarBadges();
+  if (scheduleCloudPush) {
+    clearTimeout(autoPushTimer);
+    autoPushTimer = setTimeout(() => { pushToCloud(false); }, 700);
+  }
 }
 
 function fmtTime(sec) {
@@ -957,18 +968,13 @@ async function pairGarminWatch() {
   };
   appState.devices = appState.devices.filter(d => d.pairedCode !== code);
   appState.devices.push(dev);
-  persist();
-  if (syncConfig.backendUrl) {
-    try {
-      await fetch(`${syncConfig.backendUrl}/api/v1/garmin/pair/confirm`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${syncConfig.syncKey}` },
-        body: JSON.stringify({ code, name: 'Garmin Forerunner 970', maxEpisodes: 12 })
-      });
-    } catch (_) {}
+  syncConfig.syncKey = code;
+  persist(false);
+  if (syncConfig.cloudUrl) {
+    await pushToCloud(false);
   }
   render();
-  alert('Garmin Forerunner 970 vinculado correctamente. Pulsa «Sincronizar» en el reloj con Wi‑Fi activo.');
+  alert(`¡Reloj y cuenta vinculados con el código ${code}! Tus listas ya están subidas a ese código: pulsa «Sincronizar por Wi‑Fi» en el Garmin 970.`);
 }
 
 function unlinkDevice(id) {
@@ -1012,113 +1018,110 @@ function renderSyncView(root) {
   root.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:1rem;">
       <div class="card">
-        <h3 style="margin-top:0;">☁️ Configuración de Cuenta y Sincronización</h3>
-        <div style="display:flex;flex-direction:column;gap:0.65rem;">
-          <label style="font-size:0.82rem;">Identificador de Cuenta (compartido en Android y Web):
-            <input id="cfgSyncKey" type="text" value="${escapeHtml(syncConfig.syncKey)}" style="width:100%;margin-top:0.25rem;" />
+        <h3 style="margin-top:0;">🔑 Sincronización por Código (PC ↔ Móvil ↔ Garmin 970)</h3>
+        <p style="font-size:0.83rem;color:var(--muted);">
+          Pon este mismo <strong>Código de 6 dígitos</strong> en tu móvil Android (botón superior <em>🔑 Código</em>) y en tu reloj Garmin 970 (menú <em>Vincular cuenta / Código</em>). Todos los cambios se guardan automáticamente en la nube 24/7.
+        </p>
+        <div style="display:flex;flex-direction:column;gap:0.75rem;">
+          <label style="font-size:0.84rem;font-weight:600;">Código de Sincronización (6 dígitos):
+            <input id="cfgSyncKey" type="text" maxlength="12" value="${escapeHtml(syncConfig.syncKey)}" style="width:100%;margin-top:0.25rem;font-size:1.15rem;font-weight:800;letter-spacing:0.15em;" />
           </label>
-          <label style="font-size:0.82rem;">URL del Servidor Backend (<code>backend/server.js</code>):
-            <input id="cfgBackendUrl" type="url" value="${escapeHtml(syncConfig.backendUrl)}" style="width:100%;margin-top:0.25rem;" />
-          </label>
-          <hr style="border-color:var(--border);width:100%;" />
-          <div style="font-size:0.8rem;color:var(--muted);">Opcional — Sincronización Serverless mediante GitHub Gist privado (funciona 24/7 desde GitHub Pages y Android sin servidor):</div>
-          <label style="font-size:0.82rem;">Gist ID:
-            <input id="cfgGistId" type="text" value="${escapeHtml(syncConfig.gistId || '')}" placeholder="ID del Gist (se crea solo si lo dejas vacío)" style="width:100%;margin-top:0.25rem;" />
-          </label>
-          <label style="font-size:0.82rem;">GitHub Personal Token (scope <code>gist</code>):
-            <input id="cfgGhToken" type="password" value="${escapeHtml(syncConfig.githubToken || '')}" placeholder="ghp_..." style="width:100%;margin-top:0.25rem;" />
+          <label style="font-size:0.82rem;color:var(--muted);">Servidor Cloud Sync 24/7 (Apps Script HTTPS):
+            <input id="cfgCloudUrl" type="url" value="${escapeHtml(syncConfig.cloudUrl)}" style="width:100%;margin-top:0.25rem;" />
           </label>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.35rem;">
-            <button class="btn btn-primary" onclick="saveSyncSettings()">Guardar y Sincronizar</button>
-            <button class="btn" onclick="exportFullBackup()">💾 Exportar JSON de escucha</button>
+            <button class="btn btn-primary" onclick="saveSyncSettings()">☁️ Guardar y Subir a la Nube</button>
+            <button class="btn btn-garmin" onclick="pullFromCloud(true)">📥 Descargar estado de este Código</button>
+            <button class="btn" onclick="exportFullBackup()">💾 Copia JSON local</button>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <h3 style="margin-top:0;">📦 Aplicaciones Listas para tus Dispositivos</h3>
-        <p style="font-size:0.83rem;color:var(--muted);">Descarga directamente los paquetes compilados de esta versión:</p>
+        <h3 style="margin-top:0;">📦 Aplicaciones Listas para tus Dispositivos (v1.1)</h3>
+        <p style="font-size:0.83rem;color:var(--muted);">Descarga directamente la versión 1.1 con sincronización en la nube preconfigurada:</p>
         <div style="display:flex;flex-direction:column;gap:0.6rem;">
-          <a class="btn btn-primary" href="downloads/Podcast2-Android-v1.0.apk" download>📱 Descargar Podcast2-Android-v1.0.apk (Móvil Android)</a>
-          <a class="btn btn-garmin" href="downloads/Podcast2.iq" download>⌚ Descargar Podcast2.iq (Garmin Developer Store)</a>
+          <a class="btn btn-primary" href="downloads/Podcast2-Android-v1.1.apk" download>📱 Descargar Podcast2-Android-v1.1.apk (Móvil Android)</a>
+          <a class="btn btn-garmin" href="https://apps.garmin.com/apps/cdb4b263-2283-4298-baac-ef8482a8b30f" target="_blank">⌚ Abrir Ficha en Garmin Connect IQ Store</a>
           <a class="btn" href="downloads/Podcast2-fr970.prg" download>🔌 Descargar Podcast2-fr970.prg (Copia directa USB a GARMIN/APPS)</a>
-          <a class="btn" href="privacy.html" target="_blank">🔒 Ver Política de Privacidad (URL para Garmin Store)</a>
+          <a class="btn" href="privacy.html" target="_blank">🔒 Política de Privacidad</a>
         </div>
       </div>
     </div>
   `;
 }
 
+async function promptChangeSyncCode() {
+  const next = prompt(
+    'Introduce el Código de Sincronización de 6 dígitos que quieras compartir con tu móvil Android y tu Garmin 970:',
+    syncConfig.syncKey || '970454'
+  );
+  if (!next) return;
+  syncConfig.syncKey = next.trim().replace(/[^a-zA-Z0-9_-]/g, '') || '970454';
+  persist(false);
+  await pullFromCloud(true);
+}
+
 async function saveSyncSettings() {
-  syncConfig.syncKey = document.getElementById('cfgSyncKey').value.trim() || 'demo-edu-970';
-  syncConfig.backendUrl = document.getElementById('cfgBackendUrl').value.trim();
-  syncConfig.gistId = document.getElementById('cfgGistId').value.trim();
-  syncConfig.githubToken = document.getElementById('cfgGhToken').value.trim();
-  persist();
-  await syncNow();
+  syncConfig.syncKey = (document.getElementById('cfgSyncKey')?.value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '') || '970454';
+  syncConfig.cloudUrl = (document.getElementById('cfgCloudUrl')?.value || '').trim() || DEFAULT_CLOUD_URL;
+  persist(false);
+  await pushToCloud(true);
+}
+
+async function pullFromCloud(showAlert = false) {
+  const statusEl = document.getElementById('syncStatusText');
+  if (statusEl) statusEl.textContent = `📥 Consultando código ${syncConfig.syncKey} en la nube...`;
+  try {
+    const res = await fetch(`${syncConfig.cloudUrl}?action=state&code=${encodeURIComponent(syncConfig.syncKey)}&t=${Date.now()}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.ok && data.state) {
+        appState = data.state;
+        persist(false);
+        render();
+        const garminPl = (appState.playlists || []).find(p => p.sendToGarmin) || appState.playlists?.[0];
+        const garminReady = garminPl ? garminPl.episodeIds.length : 0;
+        if (statusEl) {
+          statusEl.textContent = `✓ Sincronizado con Código ${syncConfig.syncKey} (rev v${appState.revision || 1}) · ${garminReady} ep. marcados en «${garminPl?.name || 'Correr'}» para Garmin 970`;
+        }
+        if (showAlert) alert(`Sincronizado desde la nube (Código ${syncConfig.syncKey}).`);
+        return;
+      }
+    }
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `Modo local (${syncConfig.syncKey}) · Sin conexión puntual: ${err.message}`;
+  }
+}
+
+async function pushToCloud(manualClick = false) {
+  const statusEl = document.getElementById('syncStatusText');
+  if (statusEl) statusEl.textContent = `☁️ Subiendo cambios al código ${syncConfig.syncKey}...`;
+  try {
+    const res = await fetch(`${syncConfig.cloudUrl}?code=${encodeURIComponent(syncConfig.syncKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ code: syncConfig.syncKey, state: appState })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.ok) {
+        appState.revision = data.revision || appState.revision;
+        persist(false);
+        if (statusEl) {
+          statusEl.textContent = `✓ Guardado en la nube (Código ${syncConfig.syncKey} · rev v${data.revision}) · ${data.garminCount ?? 0} episodios listos para descargar por Wi‑Fi en tu Garmin 970`;
+        }
+        if (manualClick) render();
+        return;
+      }
+    }
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `Guardado en este navegador (error subiendo a nube: ${err.message})`;
+  }
 }
 
 async function syncNow() {
-  const statusEl = document.getElementById('syncStatusText');
-  statusEl.textContent = 'Sincronizando cambios...';
-  // 1. GitHub Gist Serverless Sync if token provided
-  if (syncConfig.githubToken) {
-    try {
-      const headers = {
-        'Authorization': `Bearer ${syncConfig.githubToken}`,
-        'Accept': 'application/vnd.github+json',
-        'Content-Type': 'application/json'
-      };
-      if (!syncConfig.gistId) {
-        const res = await fetch('https://api.github.com/gists', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            description: 'Podcast 2 Sync State (Android + Web + Garmin 970)',
-            public: false,
-            files: { 'podcast2-sync.json': { content: JSON.stringify(appState, null, 2) } }
-          })
-        });
-        if (res.ok) {
-          const created = await res.json();
-          syncConfig.gistId = created.id;
-          persist();
-        }
-      } else {
-        await fetch(`https://api.github.com/gists/${syncConfig.gistId}`, {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify({
-            files: { 'podcast2-sync.json': { content: JSON.stringify(appState, null, 2) } }
-          })
-        });
-      }
-      statusEl.textContent = `✓ Sincronizado en GitHub Cloud (Gist ${syncConfig.gistId.slice(0, 8)}...) · ${new Date().toLocaleTimeString()}`;
-      render();
-      return;
-    } catch (_) {}
-  }
-
-  // 2. Backend REST Sync
-  if (syncConfig.backendUrl) {
-    try {
-      const putRes = await fetch(`${syncConfig.backendUrl}/api/v1/state`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${syncConfig.syncKey}` },
-        body: JSON.stringify({ state: appState })
-      });
-      if (putRes.ok) {
-        const data = await putRes.json();
-        if (data.state) appState = data.state;
-        persist();
-        statusEl.textContent = `✓ Sincronizado con servidor (${syncConfig.syncKey}) · ${new Date().toLocaleTimeString()}`;
-        render();
-        return;
-      }
-    } catch (_) {}
-  }
-  persist();
-  statusEl.textContent = `✓ Guardado localmente en cuenta «${syncConfig.syncKey}» · ${new Date().toLocaleTimeString()}`;
+  await pushToCloud(true);
 }
 
 function exportFullBackup() {
@@ -1358,3 +1361,4 @@ function escapeJs(s) { return String(s ?? '').replace(/\\/g, '\\\\').replace(/'/
 
 checkSharedPlaylistUrl();
 render();
+pullFromCloud(false);

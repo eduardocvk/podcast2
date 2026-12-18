@@ -70,9 +70,11 @@ data class GarminDeviceModel(
     val maxEpisodes: Int = 12
 )
 
+const val DEFAULT_CLOUD_SYNC_URL = "https://script.google.com/macros/s/AKfycbweddy3UdaRMTtlG4gxtBGMGd43-OIdZN7S-H2DsF5G6M_SWNcTKnwWzWGpDX9gYqL_Mg/exec"
+
 data class AppStateModel(
-    val syncKey: String = "demo-edu-970",
-    val backendUrl: String = "http://10.0.2.2:8787",
+    val syncKey: String = "970454",
+    val backendUrl: String = DEFAULT_CLOUD_SYNC_URL,
     val gistId: String = "",
     val githubToken: String = "",
     val defaultSpeed: Float = 1.0f,
@@ -406,9 +408,14 @@ object PodcastRepository {
             devs.add(GarminDeviceModel(it.optString("id"), it.optString("name"), it.optString("pairedCode"), it.optString("lastSyncAt"), it.optInt("maxEpisodes", 12)))
         }
 
+        val rawKey = o.optString("syncKey", "970454")
+        val migratedKey = if (rawKey.isBlank() || rawKey == "demo-edu-970") "970454" else rawKey
+        val rawUrl = o.optString("backendUrl", DEFAULT_CLOUD_SYNC_URL)
+        val migratedUrl = if (rawUrl.isBlank() || rawUrl.contains("10.0.2.2") || rawUrl.contains("localhost")) DEFAULT_CLOUD_SYNC_URL else rawUrl
+
         return AppStateModel(
-            syncKey = o.optString("syncKey", "demo-edu-970"),
-            backendUrl = o.optString("backendUrl", "http://10.0.2.2:8787"),
+            syncKey = migratedKey,
+            backendUrl = migratedUrl,
             gistId = o.optString("gistId", ""),
             githubToken = o.optString("githubToken", ""),
             defaultSpeed = o.optDouble("defaultSpeed", 1.0).toFloat(),
@@ -584,44 +591,78 @@ object PodcastRepository {
         return sb.toString()
     }
 
-    suspend fun syncWithCloud(state: AppStateModel): Pair<Boolean, String> = withContext(Dispatchers.IO) {
-        // 1. Optional GitHub Gist serverless sync
-        if (state.githubToken.isNotBlank() && state.gistId.isNotBlank()) {
-            try {
-                val conn = (URL("https://api.github.com/gists/${state.gistId}").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "PATCH"
-                    doOutput = true
-                    setRequestProperty("Authorization", "Bearer ${state.githubToken}")
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("Content-Type", "application/json")
+    suspend fun pullFromCloud(current: AppStateModel): Pair<AppStateModel?, String> = withContext(Dispatchers.IO) {
+        val base = current.backendUrl.trim().ifBlank { DEFAULT_CLOUD_SYNC_URL }
+        val code = current.syncKey.trim().ifBlank { "970454" }
+        try {
+            val reqUrl = "$base?action=state&code=${URLEncoder.encode(code, "UTF-8")}&t=${System.currentTimeMillis()}"
+            val conn = (URL(reqUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 10_000
+                readTimeout = 12_000
+            }
+            val respCode = conn.responseCode
+            if (respCode in 200..299) {
+                val txt = conn.inputStream.bufferedReader().readText()
+                val root = JSONObject(txt)
+                val stateJson = root.optJSONObject("state") ?: root
+                val remote = fromJson(stateJson)
+                // Preserve local MP3 download paths and lock protection on this phone
+                val mergedStates = remote.episodeStates.toMutableMap()
+                current.episodeStates.forEach { (epId, localSt) ->
+                    if (localSt.localFilePath != null || localSt.protectedDownload) {
+                        val remSt = mergedStates[epId] ?: localSt
+                        mergedStates[epId] = remSt.copy(
+                            localFilePath = localSt.localFilePath,
+                            protectedDownload = localSt.protectedDownload
+                        )
+                    }
                 }
-                val payload = JSONObject().put(
-                    "files",
-                    JSONObject().put("podcast2-sync.json", JSONObject().put("content", toJson(state).toString(2)))
+                val finalState = remote.copy(
+                    syncKey = code,
+                    backendUrl = base,
+                    useExternalSdStorage = current.useExternalSdStorage,
+                    episodeStates = mergedStates
                 )
-                conn.outputStream.use { it.write(payload.toString().toByteArray()) }
-                if (conn.responseCode in 200..299) {
-                    return@withContext true to "Sincronizado con GitHub Cloud"
-                }
-            } catch (_: Exception) {}
+                return@withContext finalState to "✓ Sincronizado con PC/Reloj (Código $code)"
+            }
+            null to "Error HTTP $respCode al leer código $code"
+        } catch (e: Exception) {
+            null to "Sin red al leer código $code (${e.localizedMessage ?: "offline"})"
         }
-        // 2. Backend Sync
-        if (state.backendUrl.isNotBlank()) {
-            try {
-                val conn = (URL("${state.backendUrl.trimEnd('/')}/api/v1/state").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "PUT"
-                    doOutput = true
-                    connectTimeout = 5000
-                    setRequestProperty("Authorization", "Bearer ${state.syncKey}")
-                    setRequestProperty("Content-Type", "application/json")
+    }
+
+    suspend fun syncWithCloud(state: AppStateModel): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val base = state.backendUrl.trim().ifBlank { DEFAULT_CLOUD_SYNC_URL }
+        val code = state.syncKey.trim().ifBlank { "970454" }
+        try {
+            val postUrl = if (base.contains("script.google.com")) {
+                "$base?code=${URLEncoder.encode(code, "UTF-8")}"
+            } else {
+                "${base.trimEnd('/')}/api/v1/state"
+            }
+            val conn = (URL(postUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = if (base.contains("script.google.com")) "POST" else "PUT"
+                instanceFollowRedirects = false
+                doOutput = true
+                connectTimeout = 10_000
+                readTimeout = 12_000
+                setRequestProperty("Content-Type", "text/plain;charset=utf-8")
+            }
+            val body = JSONObject().put("code", code).put("state", toJson(state)).toString()
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val rc = conn.responseCode
+            if (rc in 200..299 || rc in 301..303 || rc == 307 || rc == 308) {
+                val loc = conn.getHeaderField("Location")
+                if (!loc.isNullOrBlank()) {
+                    try { URL(loc).readText() } catch (_: Exception) {}
                 }
-                val body = JSONObject().put("state", toJson(state)).toString()
-                conn.outputStream.use { it.write(body.toByteArray()) }
-                if (conn.responseCode in 200..299) {
-                    return@withContext true to "Sincronizado con servidor (${state.syncKey})"
-                }
-            } catch (_: Exception) {}
+                return@withContext true to "✓ Subido a la nube (Código $code · listo para PC y Garmin)"
+            }
+            false to "Respuesta servidor $rc ($code)"
+        } catch (e: Exception) {
+            false to "Guardado local (${e.localizedMessage ?: "sin red"})"
         }
-        false to "Guardado en modo offline local (${state.syncKey})"
     }
 }

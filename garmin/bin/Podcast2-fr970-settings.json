@@ -2,7 +2,7 @@
   "settings" : [ {
     "key" : "ServerUrl",
     "valueType" : "string",
-    "defaultValue" : "https://eduardocvk.github.io/podcast2",
+    "defaultValue" : "https://script.google.com/macros/s/AKfycbweddy3UdaRMTtlG4gxtBGMGd43-OIdZN7S-H2DsF5G6M_SWNcTKnwWzWGpDX9gYqL_Mg/exec",
     "configTitle" : "SetServerUrlTitle",
     "configPrompt" : null,
     "configType" : "alphaNumeric",
@@ -17,7 +17,7 @@
   }, {
     "key" : "SyncKey",
     "valueType" : "string",
-    "defaultValue" : "demo-edu-970",
+    "defaultValue" : "970454",
     "configTitle" : "SetSyncKeyTitle",
     "configPrompt" : null,
     "configType" : "alphaNumeric",
