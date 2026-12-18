@@ -113,6 +113,18 @@ class Podcast2ContentIterator extends Media.ContentIterator {
         profile.skipPreviousThreshold = 5;
         profile.requirePlaybackNotification = true;
         profile.playbackNotificationThreshold = 15;
+
+        if (Media has :PlayerColors) {
+            var colors = new Media.PlayerColors();
+            colors.backgroundColor = 0x000000;
+            colors.textColor = 0xFFFFFF;
+            colors.foregroundColor = 0x00B4D8;
+            colors.highlightFillColor = 0x431407;
+            colors.highlightBorderColor = 0xF97316;
+            colors.progressBarBackgroundColor = 0x1E293B;
+            colors.progressBarForegroundColor = 0xF97316;
+            profile.playerColors = colors;
+        }
         return profile;
     }
 
